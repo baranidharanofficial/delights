@@ -63,6 +63,7 @@
   --color-surface: var(--surface);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-bricolage);
 }
 
 body {
@@ -101,6 +102,7 @@ body {
   animation: glow-pulse 5s ease-in-out infinite;
 }
 
+<<<<<<< Updated upstream
 @keyframes float {
   0%,
   100% {
@@ -145,6 +147,45 @@ body {
 
 .pop-in {
   animation: pop-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+=======
+/* The home page's sticker treatment: things that bob, a badge that spins, and
+   a ticker that never stops. Each one carries its resting tilt in `--tilt` so
+   the animation can wobble around it rather than snapping it straight. */
+@keyframes bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(var(--tilt, 0deg));
+  }
+  50% {
+    transform: translateY(-10px) rotate(calc(var(--tilt, 0deg) + 4deg));
+  }
+}
+
+.bob {
+  animation: bob 4s ease-in-out infinite;
+}
+
+@keyframes spin-slow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spin-slow {
+  animation: spin-slow 14s linear infinite;
+}
+
+/* The track holds the copy twice, so sliding it by half lands the second copy
+   exactly where the first began. */
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.marquee {
+  animation: marquee 22s linear infinite;
+>>>>>>> Stashed changes
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -152,9 +193,13 @@ body {
     animation: none;
     opacity: 1;
   }
-  .glow-pulse {
+  .glow-pulse,
+  .bob,
+  .spin-slow,
+  .marquee {
     animation: none;
   }
+<<<<<<< Updated upstream
   .float {
     animation: none;
   }
@@ -164,5 +209,9 @@ body {
   .pop-in {
     animation: none;
     opacity: 1;
+=======
+  .bob {
+    transform: rotate(var(--tilt, 0deg));
+>>>>>>> Stashed changes
   }
 }
