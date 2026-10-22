@@ -34,8 +34,7 @@ function text(formData: FormData, field: string): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-/** Everything the menu owns. Stock is deliberately absent — see `saveMenuItem`. */
-type MenuFields = Omit<MenuItemInput, "stock">;
+type MenuFields = MenuItemInput;
 
 function parseItemForm(
   formData: FormData,
@@ -84,12 +83,8 @@ export async function saveMenuItem(
 
   const id = text(formData, "id");
   if (id === "") {
-    // New items start untracked. Counting one begins on the inventory screen,
-    // which is the only place that owns a stock figure.
-    await createMenuItem({ ...parsed.input, stock: null });
+    await createMenuItem(parsed.input);
   } else {
-    // A partial update, so the balance is left exactly as it was. Sales,
-    // production and voids move it; this form must never overwrite it.
     await updateMenuItem(id, parsed.input);
   }
 

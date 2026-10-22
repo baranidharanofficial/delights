@@ -67,28 +67,30 @@ export default async function QrCodesPage() {
           aria-label="Totals"
           className="grid grid-cols-2 gap-3 sm:grid-cols-4"
         >
-          <Tile label="Codes" value={String(codes.length)} />
-          <Tile label="Total scans" value={String(totalScans)} />
-          <Tile label="Scanned today" value={String(scansToday)} />
+          <Tile icon="🔳" label="Codes" value={String(codes.length)} />
+          <Tile icon="📊" label="Total scans" value={String(totalScans)} />
+          <Tile icon="☀️" label="Scanned today" value={String(scansToday)} />
           <Tile
-            label="Scanned this week"
+            icon="📅"
+            label="This week"
             value={String(codes.reduce((sum, code) => sum + code.scansLast7Days, 0))}
           />
         </section>
 
-        <QrList rows={rows} />
+        <QrList rows={rows} origin={origin} />
       </div>
     </PosShell>
   );
 }
 
-function Tile({ label, value }: { label: string; value: string }) {
+function Tile({ icon, label, value }: { icon: string; label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
-      <p className="text-[0.65rem] tracking-wider text-muted/70 uppercase">
+    <div className="rounded-2xl border-2 border-white/10 bg-white/[0.03] px-4 py-3.5">
+      <p className="flex items-center gap-1.5 text-[0.65rem] font-bold tracking-wider text-muted/70 uppercase">
+        <span aria-hidden className="text-sm">{icon}</span>
         {label}
       </p>
-      <p className="mt-1 text-lg font-semibold tabular-nums">{value}</p>
+      <p className="mt-1 font-display text-3xl font-extrabold tabular-nums">{value}</p>
     </div>
   );
 }

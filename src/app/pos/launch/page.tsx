@@ -87,10 +87,10 @@ export default async function LaunchCodesPage() {
 
         <section
           aria-label="Codes"
-          className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.03]"
+          className="min-w-0 rounded-3xl border-2 border-white/10 bg-white/[0.03]"
         >
-          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-white/10 px-5 py-3">
-            <h2 className="text-sm font-semibold tracking-wide">Codes</h2>
+          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b-2 border-white/10 px-5 py-3.5">
+            <h2 className="font-display text-lg font-extrabold tracking-tight lowercase"><span aria-hidden className="mr-1.5">🎟️</span>Codes</h2>
             <p className="text-[0.7rem] text-muted/70">
               Each one is good once — a coupon can also be redeemed straight at
               checkout.
@@ -114,11 +114,11 @@ function Tile({
   hint?: string;
 }) {
   return (
-    <div className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
-      <p className="text-[0.65rem] tracking-wider text-muted/70 uppercase">
+    <div className="rounded-2xl border-2 border-white/10 bg-white/[0.03] px-4 py-3.5">
+      <p className="text-[0.65rem] font-bold tracking-wider text-muted/70 uppercase">
         {label}
       </p>
-      <p className="mt-1 text-lg font-semibold tabular-nums">{value}</p>
+      <p className="mt-1 font-display text-3xl font-extrabold tabular-nums">{value}</p>
       {hint && <p className="mt-0.5 text-[0.65rem] text-muted/60">{hint}</p>}
     </div>
   );

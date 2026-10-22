@@ -14,6 +14,7 @@ export async function signOut(): Promise<void> {
 }
 
 export type CheckoutOptions = {
+  customerPhone?: string;
   couponPhone?: string;
   taxExempt?: boolean;
   discountPercent?: number;

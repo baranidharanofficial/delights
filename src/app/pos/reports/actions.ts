@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache";
 import { requireSection } from "@/lib/auth/session";
 import { deleteOrder, voidOrder } from "@/lib/shop/orders";
 import { getSalesSeries } from "@/lib/shop/reports";
-import { isSalesRange, type SalesSeries } from "@/lib/shop/sales-range";
+import { businessDate, isBusinessDate } from "@/lib/shop/dates";
+import { MAX_CUSTOM_DAYS, isSalesPreset, type SalesSeries } from "@/lib/shop/sales-range";
 
 import { EMPTY_FORM_STATE, type FormState } from "../form-state";
 
@@ -18,10 +19,29 @@ import { EMPTY_FORM_STATE, type FormState } from "../form-state";
  * this is the one piece the client has to ask for after the fact, when the
  * cashier flips between "7 days" and "1 year".
  */
-export async function loadSalesSeries(range: string): Promise<SalesSeries> {
+export async function loadSalesSeries(
+  range: string,
+  custom?: { from: string; to: string },
+): Promise<SalesSeries | { error: string }> {
   await requireSection("/pos/reports");
 
-  return getSalesSeries(isSalesRange(range) ? range : "7d");
+  if (range !== "custom") {
+    return getSalesSeries(isSalesPreset(range) ? range : "7d");
+  }
+
+  // Checked here as well as in the date inputs: the inputs are a courtesy,
+  // and an unbounded span would read every order the shop has ever taken.
+  const from = custom?.from;
+  const to = custom?.to;
+  if (!isBusinessDate(from) || !isBusinessDate(to)) {
+    return { error: "Pick both a start and an end date." };
+  }
+  if (from > to) return { error: "The start date is after the end date." };
+  if (to > businessDate()) return { error: "The end date can't be in the future." };
+  const span = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000 + 1;
+  if (span > MAX_CUSTOM_DAYS) return { error: "Pick a span of three years or less." };
+
+  return getSalesSeries("custom", { from, to });
 }
 
 export async function voidSale(
@@ -36,20 +56,15 @@ export async function voidSale(
   }
 
   const reason = formData.get("reason");
-  const restoreStock = formData.get("restoreStock") !== null;
 
   const result = await voidOrder(
     orderId,
     typeof reason === "string" ? reason : "",
-    restoreStock,
     { email: user.email, name: user.name },
   );
   if (!result.ok) return { error: result.error };
 
   revalidatePath("/pos/reports");
-  // Returned units are back on the shelf, so the terminal's menu is stale.
-  revalidatePath("/pos");
-  revalidatePath("/pos/menu");
 
   return EMPTY_FORM_STATE;
 }

@@ -20,10 +20,8 @@ export type MenuItem = {
   /** Minor units (paise). Money stays integral — never float. */
   price: number;
   categoryId: string;
-  /** Manually taken off the menu, independent of stock. */
+  /** Switched off the menu by hand — the only way an item stops selling. */
   available: boolean;
-  /** Units on hand, or `null` when this item is not stock-tracked. */
-  stock: number | null;
   sortOrder: number;
   /** Storage object key, served through `/api/images`. `null` when unset. */
   imageKey: string | null;
@@ -60,11 +58,6 @@ export type VoidRecord = {
   atMs: number;
   by: { email: string; name: string | null };
   reason: string;
-  /**
-   * Whether the items went back on the shelf. False when the goods left with
-   * the customer anyway — a complaint refunded rather than a misring.
-   */
-  stockRestored: boolean;
 };
 
 export type Order = {
@@ -82,6 +75,11 @@ export type Order = {
   taxLabel: string;
   /** Cashier turned tax off for this sale. `tax` is already 0 either way — this is what explains why. */
   taxExempt: boolean;
+  /**
+   * The customer's mobile number, normalised (`91XXXXXXXXXX`), when the
+   * cashier took one. Recorded whether or not a coupon was used.
+   */
+  customerPhone: string | null;
   /** A launch-offer coupon applied to this sale. `null` on an ordinary order. */
   discount: { amount: number; couponPhone: string } | null;
   /** A cashier-applied percentage off the bill, independent of any coupon. */
@@ -285,7 +283,7 @@ export type Production = {
   id: string;
   menuItemId: string;
   itemName: string;
-  /** Finished units added to the menu item's stock. */
+  /** Units the bake made. A record of the batch, not a stock balance. */
   quantity: number;
   lines: ProductionLine[];
   totalCost: number;
@@ -293,41 +291,6 @@ export type Production = {
   producedAtMs: number;
   by: { email: string; name: string | null };
 };
-
-/**
- * A hand correction to a menu item's finished count.
- *
- * The other three ways finished stock moves each leave their own record — a
- * sale in `orders`, a bake in `productions`, a cancellation in the order's void
- * block. This covers the fourth, which is the only one with nothing behind it.
- */
-export type StockAdjustment = {
-  id: string;
-  itemId: string;
-  itemName: string;
-  /** Count before. `null` means the item was not being counted. */
-  previous: number | null;
-  /** Count after. `null` means counting was stopped. */
-  next: number | null;
-  /**
-   * Units gained or lost. `null` when counting started or stopped, because
-   * declaring a baseline is not the same as goods moving.
-   */
-  delta: number | null;
-  note: string | null;
-  businessDate: string;
-  atMs: number;
-  by: { email: string; name: string | null };
-};
-
-/** How an adjustment reads in a list. */
-export function describeAdjustment(adjustment: StockAdjustment): string {
-  const { previous, next, delta } = adjustment;
-
-  if (previous === null) return `Started counting at ${next}`;
-  if (next === null) return `Stopped counting (was ${previous})`;
-  return `${previous} → ${next} (${delta !== null && delta > 0 ? "+" : ""}${delta})`;
-}
 
 export type DailyReport = {
   businessDate: string;

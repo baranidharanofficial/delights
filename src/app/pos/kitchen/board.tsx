@@ -97,13 +97,13 @@ function ItemButton({ line, done }: { line: OrderLine; done: boolean }) {
       type="submit"
       disabled={pending}
       aria-pressed={done}
-      className={`flex w-full items-center gap-2.5 rounded-lg px-2 py-2.5 text-left transition-colors disabled:opacity-40 ${
+      className={`flex w-full items-center gap-2.5 rounded-xl px-2 py-2.5 text-left transition-colors disabled:opacity-40 ${
         done ? "text-muted hover:bg-white/[0.04]" : "hover:bg-white/[0.06]"
       }`}
     >
       <span
         aria-hidden
-        className={`flex size-5 shrink-0 items-center justify-center rounded-md border text-[0.7rem] font-bold transition-colors ${
+        className={`flex size-6 shrink-0 items-center justify-center rounded-lg border-2 text-xs font-bold transition-colors ${
           done
             ? "border-emerald-500/50 bg-emerald-500/20 text-emerald-300"
             : "border-white/20"
@@ -162,7 +162,7 @@ function TicketButton({
     <button
       type="submit"
       disabled={pending}
-      className={`w-full rounded-lg border px-3 py-2.5 text-xs font-semibold transition-colors disabled:pointer-events-none disabled:opacity-40 ${
+      className={`w-full rounded-xl border-2 px-3 py-3 text-sm font-bold transition-all active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40 ${
         emphasis === "primary"
           ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
           : "border-white/10 text-muted hover:border-white/20 hover:text-foreground"
@@ -231,16 +231,16 @@ function Ticket({
 
   return (
     <li
-      className={`flex min-w-0 flex-col rounded-2xl border bg-white/[0.03] transition-colors ${
+      className={`flex min-w-0 flex-col rounded-3xl border-2 bg-white/[0.03] transition-colors ${
         late
-          ? "border-red-500/30"
+          ? "border-red-500/70 shadow-[3px_3px_0_rgba(239,68,68,0.5)]"
           : status === "working"
-            ? "border-accent/30"
+            ? "border-accent shadow-[3px_3px_0_var(--accent)]"
             : "border-white/10"
       }`}
     >
       <div className="flex items-center gap-2 border-b border-white/[0.06] px-3 py-2.5">
-        <span className="text-sm font-bold tracking-tight">
+        <span className="font-display text-xl font-extrabold tracking-tight">
           #{order.reference}
         </span>
         <span className="truncate text-[0.7rem] text-muted">
@@ -321,9 +321,9 @@ function Panel({
   children: React.ReactNode;
 }) {
   return (
-    <details className="rounded-2xl border border-white/10 bg-white/[0.03]">
+    <details className="rounded-3xl border-2 border-white/10 bg-white/[0.03]">
       <summary
-        className={`cursor-pointer list-none px-5 py-3 text-sm font-semibold tracking-wide transition-colors ${
+        className={`cursor-pointer list-none px-5 py-3 font-display text-lg font-extrabold tracking-tight lowercase transition-colors ${
           tone === "danger" ? "text-red-300/80 hover:text-red-300" : "hover:text-accent"
         }`}
       >
@@ -386,7 +386,7 @@ export default function KitchenBoard({
             type="button"
             onClick={() => setPolling((on) => !on)}
             aria-pressed={polling}
-            className="rounded-full border border-white/10 px-3.5 py-1.5 text-xs text-muted transition-colors hover:border-white/20 hover:text-foreground"
+            className="rounded-full border-2 border-white/10 px-3.5 py-1.5 text-xs font-semibold text-muted transition-colors hover:border-white/25 hover:text-foreground"
           >
             <span className={polling ? "text-emerald-400" : "text-muted/50"}>
               ●
@@ -396,7 +396,7 @@ export default function KitchenBoard({
           <button
             type="button"
             onClick={() => router.refresh()}
-            className="rounded-full border border-white/10 px-3.5 py-1.5 text-xs text-muted transition-colors hover:border-white/20 hover:text-foreground"
+            className="rounded-full border-2 border-white/10 px-3.5 py-1.5 text-xs font-semibold text-muted transition-colors hover:border-white/25 hover:text-foreground"
           >
             Refresh now
           </button>
@@ -409,7 +409,7 @@ export default function KitchenBoard({
       <Alert message={itemState.error ?? ticketState.error} />
 
       {open.length === 0 ? (
-        <p className="rounded-2xl border border-white/10 bg-white/[0.03] px-5 py-12 text-center text-sm text-muted">
+        <p className="rounded-3xl border-2 border-white/10 bg-white/[0.03] px-5 py-12 text-center text-sm text-muted">
           {orders.length === 0
             ? "No orders on this day yet."
             : "Everything has been sent. Nothing waiting on the pass."}

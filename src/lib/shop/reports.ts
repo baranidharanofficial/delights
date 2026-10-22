@@ -10,7 +10,12 @@ import {
   shiftBusinessMonth,
 } from "./dates";
 import { getFirstOrderDate, getOrdersBetween, getOrdersForDate } from "./orders";
-import type { SalesPoint, SalesRange, SalesSeries } from "./sales-range";
+import {
+  DAILY_BUCKET_MAX_DAYS,
+  type SalesPoint,
+  type SalesRange,
+  type SalesSeries,
+} from "./sales-range";
 import { PAYMENT_METHODS, type DailyReport, type Order } from "./types";
 
 /**
@@ -108,44 +113,25 @@ function tally(orders: Order[]): { total: number; count: number } {
   return { total, count };
 }
 
-/**
- * The sales chart's data, bucketed by day for the short ranges and by month for
- * the long ones.
- *
- * Daily buckets past a few months would put hundreds of points on one line for
- * no reader benefit — a shop decides on "6 months" the way it decides on a
- * month, not a Tuesday — so 6 months, 1 year and lifetime roll up to a point
- * per calendar month instead. "Lifetime" has no fixed start, so it looks up the
- * shop's first order rather than assuming one.
- */
-export async function getSalesSeries(range: SalesRange): Promise<SalesSeries> {
-  const today = businessDate();
+/** Inclusive day count between two business dates. */
+function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
+}
 
+/** Where a range starts and ends, and how finely it is bucketed. */
+async function resolveRange(
+  range: SalesRange,
+  custom: { from: string; to: string } | undefined,
+  today: string,
+): Promise<{ from: string; to: string; granularity: "day" | "month" }> {
+  if (range === "custom" && custom) {
+    const granularity =
+      daysBetween(custom.from, custom.to) <= DAILY_BUCKET_MAX_DAYS ? "day" : "month";
+    return { ...custom, granularity };
+  }
   if (range === "7d" || range === "28d" || range === "90d") {
     const days = DAILY_RANGE_DAYS[range];
-    const start = shiftBusinessDate(today, -(days - 1));
-
-    const byDate = new Map<string, Order[]>();
-    for (let i = 0; i < days; i++) {
-      byDate.set(shiftBusinessDate(start, i), []);
-    }
-
-    for (const order of await getOrdersBetween(start, today)) {
-      byDate.get(order.businessDate)?.push(order);
-    }
-
-    const points: SalesPoint[] = [...byDate.entries()].map(([date, orders]) => {
-      const { total, count } = tally(orders);
-      return { date, label: formatDayMonth(date), total, orderCount: count };
-    });
-
-    return {
-      range,
-      granularity: "day",
-      points,
-      totalSales: points.reduce((sum, point) => sum + point.total, 0),
-      totalOrders: points.reduce((sum, point) => sum + point.orderCount, 0),
-    };
+    return { from: shiftBusinessDate(today, -(days - 1)), to: today, granularity: "day" };
   }
 
   const endMonth = businessMonth();
@@ -155,30 +141,75 @@ export async function getSalesSeries(range: SalesRange): Promise<SalesSeries> {
       : range === "1y"
         ? shiftBusinessMonth(endMonth, -11)
         : ((await getFirstOrderDate())?.slice(0, 7) ?? endMonth);
+  return { from: businessMonthBounds(startMonth).first, to: today, granularity: "month" };
+}
 
-  const months: string[] = [];
-  for (let month = startMonth; month <= endMonth; month = shiftBusinessMonth(month, 1)) {
-    months.push(month);
+/**
+ * The sales chart's data, bucketed by day for short spans and by month for
+ * long ones.
+ *
+ * Daily buckets past a few months would put hundreds of points on one line for
+ * no reader benefit — a shop decides on "6 months" the way it decides on a
+ * month, not a Tuesday — so long spans roll up to a point per calendar month.
+ * "Lifetime" has no fixed start, so it looks up the shop's first order rather
+ * than assuming one.
+ *
+ * The span just before is read in the same query, so the "vs previous" figure
+ * costs no second round trip.
+ */
+export async function getSalesSeries(
+  range: SalesRange,
+  custom?: { from: string; to: string },
+): Promise<SalesSeries> {
+  const today = businessDate();
+  const { from, to, granularity } = await resolveRange(range, custom, today);
+
+  const span = daysBetween(from, to);
+  const comparable = range !== "lifetime";
+  const previousFrom = shiftBusinessDate(from, -span);
+  const previousTo = shiftBusinessDate(from, -1);
+
+  const orders = await getOrdersBetween(comparable ? previousFrom : from, to);
+  const current = orders.filter((order) => order.businessDate >= from);
+
+  const keys: string[] = [];
+  if (granularity === "day") {
+    for (let i = 0; i < span; i++) keys.push(shiftBusinessDate(from, i));
+  } else {
+    const endMonth = to.slice(0, 7);
+    for (let month = from.slice(0, 7); month <= endMonth; month = shiftBusinessMonth(month, 1)) {
+      keys.push(month);
+    }
   }
 
-  const byMonth = new Map<string, Order[]>(months.map((month) => [month, []]));
-  const { first: start } = businessMonthBounds(startMonth);
-  const { last: end } = businessMonthBounds(endMonth);
-
-  for (const order of await getOrdersBetween(start, end)) {
-    byMonth.get(order.businessDate.slice(0, 7))?.push(order);
+  const buckets = new Map<string, Order[]>(keys.map((key) => [key, []]));
+  for (const order of current) {
+    const key = granularity === "day" ? order.businessDate : order.businessDate.slice(0, 7);
+    buckets.get(key)?.push(order);
   }
 
-  const points: SalesPoint[] = months.map((month) => {
-    const { total, count } = tally(byMonth.get(month) ?? []);
-    return { date: month, label: formatBusinessMonth(month), total, orderCount: count };
+  const points: SalesPoint[] = keys.map((key) => {
+    const { total, count } = tally(buckets.get(key) ?? []);
+    return {
+      date: key,
+      label: granularity === "day" ? formatDayMonth(key) : formatBusinessMonth(key),
+      total,
+      orderCount: count,
+    };
   });
+
+  const before = comparable
+    ? tally(orders.filter((order) => order.businessDate >= previousFrom && order.businessDate <= previousTo))
+    : null;
 
   return {
     range,
-    granularity: "month",
+    from,
+    to,
+    granularity,
     points,
     totalSales: points.reduce((sum, point) => sum + point.total, 0),
     totalOrders: points.reduce((sum, point) => sum + point.orderCount, 0),
+    previous: before ? { totalSales: before.total, totalOrders: before.count } : null,
   };
 }

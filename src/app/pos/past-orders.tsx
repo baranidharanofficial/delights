@@ -42,9 +42,9 @@ export default function PastOrders({
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-background">
-        <header className="flex items-center justify-between border-b border-white/10 px-5 py-4">
-          <h2 className="text-sm font-semibold tracking-wide">{title}</h2>
+      <div className="w-full max-w-lg rounded-3xl border-2 border-accent/60 bg-background shadow-[6px_6px_0_rgba(254,235,191,0.2)]">
+        <header className="flex items-center justify-between border-b-2 border-white/10 px-5 py-4">
+          <h2 className="font-display text-lg font-extrabold tracking-tight lowercase">{title}</h2>
           <button
             type="button"
             onClick={onClose}

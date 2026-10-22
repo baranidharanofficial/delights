@@ -19,8 +19,8 @@ const bricolage = Bricolage_Grotesque({
 });
 
 export const metadata: Metadata = {
-  title: "Delights",
-  description: "Milkshakes, snacks and everything.",
+  title: "Delights Cafe",
+  description: "Milkshakes, fresh juices, mojitos, pizza, pasta, burgers and sandwiches.",
   /**
    * iOS ignores the web manifest for "Add to Home Screen" and reads this
    * block instead — without it, a pinned icon reopens inside Safari's chrome

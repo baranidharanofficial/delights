@@ -82,9 +82,9 @@ function BakePanel({
     return (
       <section
         aria-label="Record a bake"
-        className="rounded-2xl border border-white/10 bg-white/[0.03] px-5 py-4"
+        className="rounded-3xl border-2 border-white/10 bg-white/[0.03] px-5 py-4"
       >
-        <h2 className="text-sm font-semibold tracking-wide">Record a bake</h2>
+        <h2 className="font-display text-lg font-extrabold tracking-tight lowercase"><span aria-hidden className="mr-1.5">🥣</span>Record a bake</h2>
         <p className="py-8 text-center text-sm text-muted">
           No item has a recipe yet. Add one below and it will appear here.
         </p>
@@ -95,9 +95,9 @@ function BakePanel({
   return (
     <section
       aria-label="Record a bake"
-      className="rounded-2xl border border-white/10 bg-white/[0.03] px-5 py-4"
+      className="rounded-3xl border-2 border-white/10 bg-white/[0.03] px-5 py-4"
     >
-      <h2 className="text-sm font-semibold tracking-wide">Record a bake</h2>
+      <h2 className="font-display text-lg font-extrabold tracking-tight lowercase"><span aria-hidden className="mr-1.5">🥣</span>Record a bake</h2>
 
       <form action={submit} className="mt-3 flex flex-wrap items-center gap-2">
         <select
@@ -130,8 +130,8 @@ function BakePanel({
       <Alert message={state.error} />
 
       {preview && (
-        <div className="mt-4 rounded-xl border border-white/10 bg-white/[0.02] px-4 py-3">
-          <p className="text-[0.65rem] tracking-wider text-muted/70 uppercase">
+        <div className="mt-4 rounded-2xl border-2 border-dashed border-white/15 bg-white/[0.02] px-4 py-3">
+          <p className="text-[0.65rem] font-bold tracking-wider text-muted/70 uppercase">
             This will consume
           </p>
           <ul className="mt-2 space-y-1.5 text-sm">
@@ -331,10 +331,10 @@ function ProductionLog({ productions }: { productions: Production[] }) {
   return (
     <section
       aria-label="Recent bakes"
-      className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.03]"
+      className="min-w-0 rounded-3xl border-2 border-white/10 bg-white/[0.03]"
     >
-      <h2 className="border-b border-white/10 px-5 py-3 text-sm font-semibold tracking-wide">
-        Recent bakes
+      <h2 className="border-b-2 border-white/10 px-5 py-3.5 font-display text-lg font-extrabold tracking-tight lowercase">
+        <span aria-hidden className="mr-1.5">🕒</span>Recent bakes
       </h2>
       {productions.length === 0 ? (
         <p className="px-5 py-10 text-center text-sm text-muted">
@@ -395,9 +395,9 @@ export default function ProductionScreen({
 
       <section
         aria-label="Recipes"
-        className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] px-5 py-4"
+        className="min-w-0 rounded-3xl border-2 border-white/10 bg-white/[0.03] px-5 py-4"
       >
-        <h2 className="text-sm font-semibold tracking-wide">Recipes</h2>
+        <h2 className="font-display text-lg font-extrabold tracking-tight lowercase"><span aria-hidden className="mr-1.5">📖</span>Recipes</h2>
         {materials.length === 0 ? (
           <p className="py-8 text-center text-sm text-muted">
             Add raw materials on the{" "}

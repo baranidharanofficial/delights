@@ -93,10 +93,8 @@ export const COLLECTIONS = {
   materialMovements: "materialMovements",
   /** One doc per menu item, keyed by that item's id. */
   recipes: "recipes",
-  /** Completed bakes: materials out, finished units in. */
+  /** Completed bakes: the raw materials each one used up. */
   productions: "productions",
-  /** Hand corrections to a menu item's finished count. */
-  stockAdjustments: "stockAdjustments",
   /** Cards on the shop's board — one doc per task. */
   tasks: "tasks",
   /** Money out, recorded by hand. */

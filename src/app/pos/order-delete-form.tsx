@@ -44,7 +44,7 @@ export default function DeleteOrderForm({
             <button
               type="button"
               onClick={() => setConfirmed(false)}
-              className="rounded border border-white/10 px-2 py-1 text-xs text-muted hover:text-foreground"
+              className="rounded-lg border-2 border-white/10 px-2 py-1 text-xs font-semibold text-muted hover:text-foreground"
             >
               Cancel
             </button>

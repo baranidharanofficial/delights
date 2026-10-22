@@ -4,6 +4,7 @@ import { useActionState } from "react";
 
 import { formatIstTime } from "@/lib/shop/dates";
 import { formatMoney } from "@/lib/shop/money";
+import { formatPhone } from "@/lib/shop/phone";
 import { printReceipt } from "@/lib/shop/receipt";
 import type { Order } from "@/lib/shop/types";
 
@@ -29,23 +30,13 @@ function VoidForm({ order }: { order: Order }) {
           aria-label={`Reason for voiding order ${order.reference}`}
           className={`${FIELD} min-w-0 flex-[2]`}
         />
-        <label className="flex items-center gap-1.5 text-xs text-muted">
-          <input
-            type="checkbox"
-            name="restoreStock"
-            defaultChecked
-            className="accent-accent"
-          />
-          Back to stock
-        </label>
         <SubmitButton variant="danger" size="auto">
           Void
         </SubmitButton>
       </form>
 
       <p className="mt-1 text-[0.7rem] text-muted/60">
-        Untick if the customer kept the goods — a refund rather than a misring.
-        The receipt number stays used either way.
+        The receipt number stays used, so the gap shows something was cancelled.
       </p>
       <Alert message={state.error} />
     </details>
@@ -88,11 +79,14 @@ function OrderRow({
         {order.lines.map((line) => `${line.quantity} × ${line.name}`).join(", ")}
       </p>
 
+      {order.customerPhone && (
+        <p className="mt-0.5 text-xs text-muted/80">📱 {formatPhone(order.customerPhone)}</p>
+      )}
+
       {voided ? (
         <p className="mt-1 text-[0.7rem] text-muted/70">
           {voided.reason} · voided by {voided.by.name ?? voided.by.email} at{" "}
-          {formatIstTime(voided.atMs)} ·{" "}
-          {voided.stockRestored ? "returned to stock" : "not returned to stock"}
+          {formatIstTime(voided.atMs)}
         </p>
       ) : (
         showVoid && <VoidForm order={order} />

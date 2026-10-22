@@ -302,14 +302,12 @@ await seed("categories", categories, ({ name, sortOrder }) => ({
   sortOrder,
 }));
 
-// Items start untracked (`stock: null`) and with no photograph. Counting one
-// begins on the inventory screen; pictures are added from the menu screen.
+// Items start with no photograph; pictures are added from the menu screen.
 await seed("menuItems", items, ({ name, price, categoryId, sortOrder }) => ({
   name,
   price,
   categoryId,
   available: true,
-  stock: null,
   sortOrder,
   imageKey: null,
 }));

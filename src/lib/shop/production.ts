@@ -31,11 +31,12 @@ export function consumptionFor(
 type Consumption = { material: Material; quantity: number; cost: number };
 
 /**
- * Records a bake: materials out, finished units in.
+ * Records a bake: the raw materials it used up.
  *
- * One transaction covers the recipe, every material balance, the menu item's
- * finished stock and the ledger rows. A half-applied bake would leave the store
- * claiming ingredients it has already used and cakes it never made.
+ * One transaction covers the recipe, every material balance and the ledger
+ * rows. A half-applied bake would leave the store claiming ingredients it has
+ * already used. `quantity` is kept on the record as the size of the batch; it
+ * is not a stock balance anywhere.
  */
 export async function recordProduction(
   menuItemId: string,
@@ -154,11 +155,6 @@ export async function recordProduction(
           at,
         );
       }
-
-      // A null stock means the item was not being counted. A bake is exactly
-      // the moment it starts being counted, so treat null as zero.
-      const currentStock = Number.isInteger(item.stock) ? item.stock : 0;
-      transaction.update(itemRef, { stock: currentStock + quantity });
 
       const productionRef = db.collection(COLLECTIONS.productions).doc();
       const production: Production = {

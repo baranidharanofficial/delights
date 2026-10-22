@@ -51,10 +51,6 @@ function readMenuItem(doc: DocumentSnapshot): MenuItem | null {
     price,
     categoryId,
     available: data.available !== false,
-    stock:
-      typeof data.stock === "number" && Number.isInteger(data.stock)
-        ? data.stock
-        : null,
     sortOrder: typeof data.sortOrder === "number" ? data.sortOrder : 0,
     imageKey: typeof data.imageKey === "string" ? data.imageKey : null,
   };
@@ -111,7 +107,6 @@ export type MenuItemInput = {
   price: number;
   categoryId: string;
   available: boolean;
-  stock: number | null;
   sortOrder: number;
 };
 

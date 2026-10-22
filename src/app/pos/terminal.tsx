@@ -8,6 +8,7 @@ import {
   formatDayMonth,
   shiftBusinessDate,
 } from "@/lib/shop/dates";
+import { categoryEmoji } from "@/lib/shop/category-emoji";
 import { FLAT_DISCOUNT_AMOUNT, FLAT_DISCOUNT_MIN_ORDER } from "@/lib/shop/launch-offer";
 import {
   formatMoney,
@@ -16,6 +17,7 @@ import {
   TAX_LABEL,
   taxOn,
 } from "@/lib/shop/money";
+import { formatPhone } from "@/lib/shop/phone";
 import { printReceipt } from "@/lib/shop/receipt";
 import {
   emptyKitchen,
@@ -48,6 +50,7 @@ function testOrder(): Order {
     taxRate: tax / subtotal,
     taxLabel: TAX_LABEL,
     taxExempt: false,
+    customerPhone: "919876543210",
     discount: null,
     manualDiscount: null,
     total: subtotal + tax,
@@ -63,21 +66,42 @@ type CartLine = { item: MenuItem; quantity: number };
 /** Insertion-ordered map of item id → quantity. */
 type Quantities = Record<string, number>;
 
-/** Units at which the terminal starts warning the cashier. */
-const LOW_STOCK = 5;
+/**
+ * Every order starts with tax waived. The cashier unticks "No tax on this
+ * order" to charge it, and each new order resets back to this.
+ */
+const TAX_WAIVED_BY_DEFAULT = true;
+
+/** How many recent customers' numbers the terminal offers to reuse. */
+const RECENT_PHONES = 3;
+
+/**
+ * Distinct customer numbers from these orders, newest first. Voided orders
+ * still count — the customer was real even if the sale was not.
+ */
+function recentPhones(orders: Order[]): string[] {
+  const seen = new Set<string>();
+  for (const order of [...orders].sort((a, b) => b.placedAtMs - a.placedAtMs)) {
+    if (order.customerPhone) seen.add(order.customerPhone);
+    if (seen.size === RECENT_PHONES) break;
+  }
+  return [...seen];
+}
 
 function sellableLimit(item: MenuItem): number {
-  if (!item.available) return 0;
-  return item.stock ?? Number.POSITIVE_INFINITY;
+  return item.available ? Number.POSITIVE_INFINITY : 0;
 }
 
 const DATE_NAV_LINK =
-  "rounded-full border border-white/10 px-2.5 py-1.5 text-xs text-muted transition-colors hover:border-white/20 hover:text-foreground";
+  "rounded-full border-2 border-white/10 px-2.5 py-1.5 text-xs font-semibold text-muted transition-colors hover:border-white/25 hover:text-foreground";
+
+/** Icons on the payment buttons, so the right one is found without reading. */
+const METHOD_ICONS: Record<PaymentMethod, string> = { Cash: "💵", Card: "💳", UPI: "📱" };
 
 /**
  * Switches which business date the terminal rings sales up against — a link,
- * not a client filter, so the menu's stock and the "past orders" panel both
- * reload for the day actually being sold against.
+ * not a client filter, so the "past orders" panel reloads for the day
+ * actually being sold against.
  */
 function DateSwitcher({ date, today }: { date: string; today: string }) {
   const backdating = date !== today;
@@ -96,7 +120,7 @@ function DateSwitcher({ date, today }: { date: string; today: string }) {
         ‹
       </Link>
       <span
-        className={`min-w-[5.5rem] text-center text-xs font-medium ${
+        className={`min-w-[5.5rem] text-center text-xs font-bold ${
           backdating ? "text-amber-400" : "text-muted"
         }`}
       >
@@ -139,14 +163,23 @@ export default function PosTerminal({
   const [categoryId, setCategoryId] = useState<string | "all">("all");
   const [query, setQuery] = useState("");
   const [method, setMethod] = useState<PaymentMethod>("Cash");
-  const [couponPhone, setCouponPhone] = useState("");
-  const [taxExempt, setTaxExempt] = useState(false);
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [redeemCoupon, setRedeemCoupon] = useState(false);
+  // Seeded from the day's orders so a reload keeps them, then kept current
+  // as each sale goes through.
+  const [previousPhones, setPreviousPhones] = useState(() => recentPhones(recentOrders));
+  const [taxExempt, setTaxExempt] = useState(TAX_WAIVED_BY_DEFAULT);
   const [discountEnabled, setDiscountEnabled] = useState(false);
   const [discountPercent, setDiscountPercent] = useState(MANUAL_DISCOUNT_MIN_PERCENT);
   const [completed, setCompleted] = useState<Order | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showPastOrders, setShowPastOrders] = useState(false);
   const [isCharging, startCharging] = useTransition();
+
+  const emojiByCategory = useMemo(
+    () => new Map(categories.map((c) => [c.id, categoryEmoji(c.name)])),
+    [categories],
+  );
 
   const itemsById = useMemo(
     () => new Map(items.map((item) => [item.id, item])),
@@ -177,11 +210,11 @@ export default function PosTerminal({
   );
   const tax = taxExempt ? 0 : taxOn(subtotal);
   // A courtesy preview, not enforcement — the server is the one that actually
-  // knows whether this number has an unspent coupon, same as stock limits
-  // above. If the number turns out invalid or already used, checkout fails and
+  // knows whether this number has an unspent coupon, same as it rechecks
+  // which items are on the menu. If the number turns out invalid or already used, checkout fails and
   // nothing here was ever charged.
   const couponDiscount =
-    couponPhone.trim() !== "" && subtotal >= FLAT_DISCOUNT_MIN_ORDER
+    redeemCoupon && customerPhone.trim() !== "" && subtotal >= FLAT_DISCOUNT_MIN_ORDER
       ? FLAT_DISCOUNT_AMOUNT
       : 0;
   const afterCoupon = Math.max(0, subtotal + tax - couponDiscount);
@@ -200,7 +233,7 @@ export default function PosTerminal({
     setQuantities((current) => {
       const next = { ...current };
       // Clamped here as a courtesy, not as enforcement — the server rechecks
-      // stock inside the transaction that writes the order.
+      // availability inside the transaction that writes the order.
       const quantity = Math.min(
         (next[id] ?? 0) + delta,
         sellableLimit(item),
@@ -215,8 +248,9 @@ export default function PosTerminal({
 
   function clearOrder() {
     setQuantities({});
-    setCouponPhone("");
-    setTaxExempt(false);
+    setCustomerPhone("");
+    setRedeemCoupon(false);
+    setTaxExempt(TAX_WAIVED_BY_DEFAULT);
     setDiscountEnabled(false);
     setDiscountPercent(MANUAL_DISCOUNT_MIN_PERCENT);
     setCompleted(null);
@@ -233,15 +267,25 @@ export default function PosTerminal({
 
     startCharging(async () => {
       const result = await checkout(request, method, date, {
-        couponPhone: couponPhone.trim() || undefined,
+        customerPhone: customerPhone.trim() || undefined,
+        // The coupon is looked up by the same number, but only when asked —
+        // most bills just record who the customer was.
+        couponPhone: redeemCoupon ? customerPhone.trim() || undefined : undefined,
         taxExempt: taxExempt || undefined,
         discountPercent: discountEnabled ? discountPercent : undefined,
       });
       if (result.ok) {
         setCompleted(result.order);
+        const phone = result.order.customerPhone;
+        if (phone) {
+          setPreviousPhones((current) =>
+            [phone, ...current.filter((p) => p !== phone)].slice(0, RECENT_PHONES),
+          );
+        }
         setQuantities({});
-        setCouponPhone("");
-        setTaxExempt(false);
+        setCustomerPhone("");
+        setRedeemCoupon(false);
+        setTaxExempt(TAX_WAIVED_BY_DEFAULT);
         setDiscountEnabled(false);
         setDiscountPercent(MANUAL_DISCOUNT_MIN_PERCENT);
         setError(null);
@@ -258,12 +302,15 @@ export default function PosTerminal({
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <label className="relative w-full sm:max-w-xs">
             <span className="sr-only">Search the menu</span>
+            <span aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-sm">
+              🔍
+            </span>
             <input
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search items…"
-              className="w-full rounded-full border border-white/10 bg-white/[0.04] py-2.5 pr-4 pl-4 text-sm placeholder:text-muted/60 focus:border-accent/40 focus:outline-none"
+              className="w-full rounded-xl border-2 border-white/10 bg-white/[0.04] py-2.5 pr-4 pl-10 text-sm placeholder:text-muted/60 transition-colors focus:border-accent/60 focus:outline-none"
             />
           </label>
 
@@ -278,12 +325,15 @@ export default function PosTerminal({
                 type="button"
                 aria-pressed={categoryId === option.id}
                 onClick={() => setCategoryId(option.id)}
-                className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                className={`flex items-center gap-1.5 rounded-full border-2 px-3.5 py-1.5 text-xs font-semibold transition-all ${
                   categoryId === option.id
-                    ? "border-accent/40 bg-accent/15 text-accent"
-                    : "border-white/10 text-muted hover:border-white/20 hover:text-foreground"
+                    ? "border-accent bg-accent text-background"
+                    : "border-white/10 text-muted hover:border-white/25 hover:text-foreground"
                 }`}
               >
+                <span aria-hidden>
+                  {option.id === "all" ? "🍽️" : emojiByCategory.get(option.id)}
+                </span>
                 {option.name}
               </button>
             ))}
@@ -291,8 +341,9 @@ export default function PosTerminal({
           <button
             type="button"
             onClick={() => setShowPastOrders(true)}
-            className="rounded-full border border-white/10 px-3.5 py-1.5 text-xs font-medium text-muted transition-colors hover:border-white/20 hover:text-foreground"
+            className="ml-auto flex items-center gap-1.5 rounded-full border-2 border-dashed border-white/20 px-3.5 py-1.5 text-xs font-semibold text-muted transition-colors hover:border-accent/60 hover:text-foreground"
           >
+            <span aria-hidden>📜</span>
             {backdating ? `Orders · ${formatDayMonth(date)}` : "Today’s orders"}
           </button>
         </div>
@@ -310,7 +361,7 @@ export default function PosTerminal({
             No items match “{query.trim()}”.
           </p>
         ) : (
-          <ul className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
+          <ul className="mt-5 grid grid-cols-2 gap-3 pt-2 md:grid-cols-3 xl:grid-cols-4">
             {visibleItems.map((item) => {
               const quantity = quantities[item.id] ?? 0;
               const limit = sellableLimit(item);
@@ -323,7 +374,11 @@ export default function PosTerminal({
                     type="button"
                     onClick={() => adjust(item.id, 1)}
                     disabled={soldOut || atLimit}
-                    className="group relative flex h-full w-full flex-col justify-between gap-3 overflow-hidden rounded-xl border border-white/10 bg-white/[0.03] p-4 text-left transition-all hover:border-accent/40 hover:bg-white/[0.06] focus:border-accent/40 focus:outline-none active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40"
+                    className={`group relative flex h-full w-full flex-col justify-between gap-3 rounded-2xl border-2 p-4 text-left transition-all hover:-translate-y-0.5 hover:bg-white/[0.06] focus:border-accent/60 focus:outline-none active:translate-y-0 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 ${
+                      quantity > 0
+                        ? "border-accent bg-accent/[0.08] shadow-[3px_3px_0_var(--accent)]"
+                        : "border-white/10 bg-white/[0.03] hover:border-white/25"
+                    }`}
                   >
                     {item.imageKey && (
                       // Plain <img>: /api/images needs the session cookie, which
@@ -333,28 +388,31 @@ export default function PosTerminal({
                         src={`/api/images/${item.imageKey}`}
                         alt=""
                         loading="lazy"
-                        className="-mx-4 -mt-4 h-24 w-[calc(100%+2rem)] object-cover"
+                        className="-mx-4 -mt-4 h-24 w-[calc(100%+2rem)] rounded-t-[0.9rem] object-cover"
                       />
                     )}
-                    <span className="text-sm leading-5 font-medium">
-                      {item.name}
+                    <span className="flex items-start gap-2">
+                      {!item.imageKey && (
+                        <span aria-hidden className="text-xl leading-5">
+                          {emojiByCategory.get(item.categoryId) ?? "✨"}
+                        </span>
+                      )}
+                      <span className="text-sm leading-5 font-semibold">
+                        {item.name}
+                      </span>
                     </span>
                     <span className="flex items-center justify-between">
-                      <span className="text-sm text-accent">
+                      <span className="font-display text-base font-extrabold text-accent">
                         {formatMoney(item.price)}
                       </span>
-                      {soldOut ? (
-                        <span className="text-[0.65rem] tracking-wider text-muted/70 uppercase">
-                          {item.available ? "Sold out" : "Off menu"}
+                      {soldOut && (
+                        <span className="rounded-md border border-white/15 px-1.5 py-0.5 text-[0.6rem] font-bold tracking-wider text-muted/80 uppercase">
+                          Off menu
                         </span>
-                      ) : item.stock !== null && item.stock <= LOW_STOCK ? (
-                        <span className="text-[0.65rem] tracking-wider text-amber-400/80 uppercase">
-                          {item.stock} left
-                        </span>
-                      ) : null}
+                      )}
                     </span>
                     {quantity > 0 && (
-                      <span className="absolute -top-2 -right-2 flex size-6 items-center justify-center rounded-full bg-accent text-xs font-semibold text-background">
+                      <span className="absolute -top-2.5 -right-2.5 flex size-7 items-center justify-center rounded-full border-2 border-background bg-accent font-display text-sm font-extrabold text-background">
                         {quantity}
                         <span className="sr-only"> in current order</span>
                       </span>
@@ -369,7 +427,7 @@ export default function PosTerminal({
 
       <aside
         aria-label="Current order"
-        className="sticky top-4 flex max-h-[calc(100vh-2rem)] flex-col rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-sm"
+        className="sticky top-4 flex max-h-[calc(100vh-2rem)] flex-col rounded-3xl border-2 border-white/15 bg-white/[0.03] backdrop-blur-sm"
       >
         {completed ? (
           <Receipt
@@ -379,9 +437,9 @@ export default function PosTerminal({
           />
         ) : (
           <>
-            <header className="flex items-baseline justify-between border-b border-white/10 px-5 py-4">
-              <h2 className="text-sm font-semibold tracking-wide">Order</h2>
-              <span className="text-xs text-muted">
+            <header className="flex items-center justify-between border-b-2 border-white/10 px-5 py-4">
+              <h2 className="font-display text-xl font-extrabold lowercase">🧾 order</h2>
+              <span className="rounded-full border-2 border-white/10 px-2.5 py-0.5 text-xs font-bold text-muted">
                 {itemCount === 0
                   ? "Empty"
                   : `${itemCount} item${itemCount === 1 ? "" : "s"}`}
@@ -396,15 +454,18 @@ export default function PosTerminal({
 
             <div className="min-h-0 flex-1 overflow-y-auto px-5">
               {lines.length === 0 ? (
-                <p className="py-12 text-center text-sm text-muted">
-                  Tap an item to start an order.
-                </p>
+                <div className="py-12 text-center">
+                  <p aria-hidden className="text-4xl">👆</p>
+                  <p className="mt-3 text-sm font-medium text-muted">
+                    Tap an item to start an order.
+                  </p>
+                </div>
               ) : (
                 <ul className="divide-y divide-white/[0.06]">
                   {lines.map(({ item, quantity }) => (
                     <li key={item.id} className="flex items-start gap-3 py-3.5">
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium">
+                        <p className="truncate text-sm font-semibold">
                           {item.name}
                         </p>
                         <p className="mt-0.5 text-xs text-muted">
@@ -418,7 +479,7 @@ export default function PosTerminal({
                         >
                           −
                         </StepperButton>
-                        <span className="w-5 text-center text-sm tabular-nums">
+                        <span className="w-6 text-center font-display text-base font-extrabold tabular-nums">
                           {quantity}
                         </span>
                         <StepperButton
@@ -429,7 +490,7 @@ export default function PosTerminal({
                           +
                         </StepperButton>
                       </div>
-                      <span className="w-16 shrink-0 text-right text-sm tabular-nums">
+                      <span className="w-16 shrink-0 pt-1 text-right text-sm font-semibold tabular-nums">
                         {formatMoney(item.price * quantity)}
                       </span>
                     </li>
@@ -438,20 +499,60 @@ export default function PosTerminal({
               )}
             </div>
 
-            <footer className="space-y-4 border-t border-white/10 px-5 py-4">
-              <label className="block text-xs text-muted">
-                Launch coupon (optional)
-                <input
-                  type="tel"
-                  inputMode="numeric"
-                  value={couponPhone}
-                  onChange={(event) => setCouponPhone(event.target.value)}
-                  placeholder="98765 43210"
-                  className="mt-1 w-full rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2 text-sm text-foreground placeholder:text-muted/60 focus:border-accent/40 focus:outline-none"
-                />
-              </label>
+            <footer className="space-y-4 border-t-2 border-white/10 px-5 py-4">
+              <div>
+                <label className="block text-xs font-semibold text-muted">
+                  📱 Customer phone
+                  <span className="mt-1.5 flex items-center rounded-xl border-2 border-white/10 bg-white/[0.04] transition-colors focus-within:border-accent/60">
+                    <span aria-hidden className="border-r-2 border-white/10 py-2 pr-2 pl-3 text-sm font-semibold text-muted">
+                      +91
+                    </span>
+                    <input
+                      type="tel"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      maxLength={16}
+                      value={customerPhone}
+                      onChange={(event) => setCustomerPhone(event.target.value)}
+                      placeholder="98765 43210"
+                      className="min-w-0 flex-1 bg-transparent px-3 py-2 text-sm font-semibold tracking-wide text-foreground placeholder:text-muted/60 focus:outline-none"
+                    />
+                  </span>
+                </label>
+                {/* One tap for a customer who was just here — a second round,
+                    or a friend paying separately on the same number. */}
+                {previousPhones.length > 0 && customerPhone.trim() === "" && (
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <span className="text-[0.65rem] font-bold tracking-wider text-muted/60 uppercase">
+                      Previous
+                    </span>
+                    {previousPhones.map((phone, index) => (
+                      <button
+                        key={phone}
+                        type="button"
+                        onClick={() => setCustomerPhone(formatPhone(phone).slice(4))}
+                        className="rounded-full border-2 border-dashed border-white/15 px-2.5 py-1 text-xs font-semibold tabular-nums text-muted transition-colors hover:border-accent/60 hover:text-foreground"
+                        aria-label={`Use ${formatPhone(phone)}`}
+                      >
+                        {index === 0 && <span aria-hidden>↩ </span>}
+                        {formatPhone(phone).slice(4)}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <label className="mt-2 flex items-center gap-2 text-xs font-medium text-muted">
+                  <input
+                    type="checkbox"
+                    checked={redeemCoupon}
+                    onChange={(event) => setRedeemCoupon(event.target.checked)}
+                    disabled={customerPhone.trim() === ""}
+                    className="size-3.5 rounded-sm border-white/20 bg-white/[0.04] accent-accent disabled:opacity-40"
+                  />
+                  🎟️ Redeem launch coupon for this number
+                </label>
+              </div>
 
-              <label className="flex items-center gap-2 text-xs text-muted">
+              <label className="flex items-center gap-2 text-xs font-medium text-muted">
                 <input
                   type="checkbox"
                   checked={taxExempt}
@@ -462,7 +563,7 @@ export default function PosTerminal({
               </label>
 
               <div>
-                <label className="flex items-center gap-2 text-xs text-muted">
+                <label className="flex items-center gap-2 text-xs font-medium text-muted">
                   <input
                     type="checkbox"
                     checked={discountEnabled}
@@ -508,9 +609,9 @@ export default function PosTerminal({
                     value={`− ${formatMoney(manualDiscountAmount)}`}
                   />
                 )}
-                <div className="flex items-baseline justify-between pt-1.5 text-base font-semibold">
-                  <dt>Total</dt>
-                  <dd className="tabular-nums text-accent">
+                <div className="mt-2 flex items-baseline justify-between border-t-2 border-dashed border-white/10 pt-3">
+                  <dt className="font-display text-lg font-extrabold lowercase">total</dt>
+                  <dd className="font-display text-3xl font-extrabold tabular-nums text-accent">
                     {formatMoney(total)}
                   </dd>
                 </div>
@@ -527,12 +628,15 @@ export default function PosTerminal({
                     type="button"
                     aria-pressed={method === name}
                     onClick={() => setMethod(name)}
-                    className={`rounded-lg border py-2 text-xs font-medium transition-colors ${
+                    className={`flex flex-col items-center gap-0.5 rounded-xl border-2 py-2 text-xs font-bold transition-all ${
                       method === name
-                        ? "border-accent/40 bg-accent/15 text-accent"
-                        : "border-white/10 text-muted hover:border-white/20 hover:text-foreground"
+                        ? "border-accent bg-accent text-background"
+                        : "border-white/10 text-muted hover:border-white/25 hover:text-foreground"
                     }`}
                   >
+                    <span aria-hidden className="text-lg leading-none">
+                      {METHOD_ICONS[name]}
+                    </span>
                     {name}
                   </button>
                 ))}
@@ -541,7 +645,7 @@ export default function PosTerminal({
               {error && (
                 <p
                   role="alert"
-                  className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300"
+                  className="rounded-xl border-2 border-red-500/40 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-300"
                 >
                   {error}
                 </p>
@@ -562,7 +666,7 @@ export default function PosTerminal({
                   type="button"
                   onClick={clearOrder}
                   disabled={lines.length === 0 || isCharging}
-                  className="rounded-full border border-white/10 px-4 py-2.5 text-sm text-muted transition-colors hover:border-white/20 hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
+                  className="rounded-2xl border-2 border-white/10 px-4 py-3 text-sm font-semibold text-muted transition-colors hover:border-red-400/50 hover:text-red-300 disabled:pointer-events-none disabled:opacity-40"
                 >
                   Clear
                 </button>
@@ -570,7 +674,7 @@ export default function PosTerminal({
                   type="button"
                   onClick={charge}
                   disabled={lines.length === 0 || isCharging}
-                  className="flex-1 rounded-full bg-accent px-4 py-2.5 text-sm font-medium text-background transition-all hover:brightness-110 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40"
+                  className="flex-1 rounded-2xl border-2 border-accent bg-accent px-4 py-3 font-display text-lg font-extrabold text-background shadow-[4px_4px_0_rgba(254,235,191,0.3)] transition-all hover:brightness-110 active:translate-x-0.5 active:translate-y-0.5 active:shadow-none disabled:pointer-events-none disabled:opacity-40 disabled:shadow-none"
                 >
                   {isCharging ? "Saving…" : `Charge ${formatMoney(total)}`}
                 </button>
@@ -617,7 +721,7 @@ function StepperButton({
       onClick={onClick}
       disabled={disabled}
       aria-label={label}
-      className="flex size-6 items-center justify-center rounded-md border border-white/10 text-sm leading-none text-muted transition-colors hover:border-accent/40 hover:text-accent disabled:pointer-events-none disabled:opacity-30"
+      className="flex size-8 items-center justify-center rounded-lg border-2 border-white/15 text-base leading-none font-bold text-muted transition-all hover:border-accent hover:text-accent active:scale-90 disabled:pointer-events-none disabled:opacity-30"
     >
       {children}
     </button>
@@ -640,13 +744,18 @@ function Receipt({
 
   return (
     <div className="flex flex-col">
-      <header className="border-b border-white/10 px-5 py-4">
-        <p className="text-xs tracking-[0.2em] text-accent uppercase">
-          Payment taken
+      <header className="border-b-2 border-white/10 px-5 py-4">
+        <p className="pop-in inline-flex items-center gap-1.5 rounded-full bg-emerald-400/15 px-2.5 py-1 text-xs font-bold text-emerald-300">
+          ✅ Payment taken
         </p>
-        <h2 className="mt-1.5 text-sm font-semibold">
+        <h2 className="mt-2.5 font-display text-xl font-extrabold">
           Order #{order.reference} · {order.method}
         </h2>
+        {order.customerPhone && (
+          <p className="mt-0.5 text-xs font-medium text-muted">
+            📱 {formatPhone(order.customerPhone)}
+          </p>
+        )}
         {order.businessDate !== today && (
           <p className="mt-0.5 text-xs font-medium text-amber-400">
             Recorded against {formatBusinessDate(order.businessDate)}
@@ -667,7 +776,7 @@ function Receipt({
         </ul>
       </div>
 
-      <footer className="space-y-4 border-t border-white/10 px-5 py-4">
+      <footer className="space-y-4 border-t-2 border-white/10 px-5 py-4">
         <dl className="space-y-1.5 text-sm">
           <Row label="Subtotal" value={formatMoney(order.subtotal)} />
           <Row
@@ -686,9 +795,9 @@ function Receipt({
               value={`− ${formatMoney(order.manualDiscount.amount)}`}
             />
           )}
-          <div className="flex items-baseline justify-between pt-1.5 text-base font-semibold">
-            <dt>Paid</dt>
-            <dd className="tabular-nums text-accent">
+          <div className="mt-2 flex items-baseline justify-between border-t-2 border-dashed border-white/10 pt-3">
+            <dt className="font-display text-lg font-extrabold lowercase">paid</dt>
+            <dd className="font-display text-3xl font-extrabold tabular-nums text-accent">
               {formatMoney(order.total)}
             </dd>
           </div>
@@ -697,14 +806,14 @@ function Receipt({
           <button
             type="button"
             onClick={() => printReceipt(order)}
-            className="rounded-full border border-white/10 px-4 py-2.5 text-sm text-muted transition-colors hover:border-white/20 hover:text-foreground"
+            className="rounded-2xl border-2 border-white/10 px-4 py-3 text-sm font-semibold text-muted transition-colors hover:border-white/25 hover:text-foreground"
           >
-            Print
+            🖨️ Print
           </button>
           <button
             type="button"
             onClick={onDismiss}
-            className="flex-1 rounded-full bg-accent px-4 py-2.5 text-sm font-medium text-background transition-all hover:brightness-110 active:scale-[0.98]"
+            className="flex-1 rounded-2xl border-2 border-accent bg-accent px-4 py-3 font-display text-lg font-extrabold text-background shadow-[4px_4px_0_rgba(254,235,191,0.3)] transition-all hover:brightness-110 active:translate-x-0.5 active:translate-y-0.5 active:shadow-none"
           >
             New order
           </button>

@@ -96,6 +96,8 @@ function aggregate(lines: OrderRequestLine[]): Map<string, number> {
 export type PlaceOrderOptions = {
   /** Moves the sale onto an earlier business date — a till missed at close, entered the next morning. */
   targetDate?: string;
+  /** The customer's mobile number, recorded on the bill. Optional. */
+  customerPhone?: string;
   /** A launch-offer number typed in at checkout, redeemed in the same transaction as the sale. */
   couponPhone?: string;
   /** Cashier turned tax off for this sale. */
@@ -110,7 +112,8 @@ export async function placeOrder(
   cashier: Cashier,
   options: PlaceOrderOptions = {},
 ): Promise<PlaceOrderResult> {
-  const { targetDate, couponPhone, taxExempt = false, discountPercent } = options;
+  const { targetDate, customerPhone, couponPhone, taxExempt = false, discountPercent } =
+    options;
 
   if (!isPaymentMethod(method)) {
     return { ok: false, error: "Unrecognised payment method." };
@@ -155,6 +158,18 @@ export async function placeOrder(
     couponRef = db.collection(COLLECTIONS.launchSignups).doc(normalized);
   }
 
+  // Same normalising as the coupon, so the bill and the signup list agree on
+  // what a number looks like. A coupon number counts as the customer's number
+  // when no separate one was given.
+  let phone: string | null = null;
+  const typedPhone = customerPhone?.trim() || couponPhone?.trim() || "";
+  if (typedPhone !== "") {
+    phone = normalizePhone(typedPhone);
+    if (phone === null) {
+      return { ok: false, error: "That is not a valid 10-digit mobile number." };
+    }
+  }
+
   const orderRef = db.collection(COLLECTIONS.orders).doc();
   const counterRef = db.collection(COLLECTIONS.counters).doc(date);
   const itemRefs: DocumentReference[] = [...wanted.keys()].map((id) =>
@@ -173,10 +188,8 @@ export async function placeOrder(
       const couponSnapshot = couponRef ? rest[rest.length - 1] : null;
 
       const lines: OrderLine[] = [];
-      const stockWrites: { ref: DocumentReference; stock: number }[] = [];
       const missing: string[] = [];
       const unavailable: string[] = [];
-      const short: string[] = [];
 
       for (const snapshot of itemSnapshots as DocumentSnapshot[]) {
         const quantity = wanted.get(snapshot.id) ?? 0;
@@ -200,16 +213,6 @@ export async function placeOrder(
           continue;
         }
 
-        const tracked =
-          typeof data.stock === "number" && Number.isInteger(data.stock);
-        if (tracked && data.stock < quantity) {
-          short.push(`${name} (${data.stock} left)`);
-          continue;
-        }
-        if (tracked) {
-          stockWrites.push({ ref: snapshot.ref, stock: data.stock - quantity });
-        }
-
         lines.push({
           itemId: snapshot.id,
           name,
@@ -230,9 +233,6 @@ export async function placeOrder(
           ok: false as const,
           error: `Marked unavailable: ${unavailable.join(", ")}.`,
         };
-      }
-      if (short.length > 0) {
-        return { ok: false as const, error: `Not enough stock: ${short.join(", ")}.` };
       }
 
       const subtotal = lines.reduce((sum, line) => sum + line.lineTotal, 0);
@@ -284,6 +284,7 @@ export async function placeOrder(
         taxRate: TAX_RATE,
         taxLabel: TAX_LABEL,
         taxExempt,
+        customerPhone: phone,
         discount,
         manualDiscount,
         total,
@@ -294,9 +295,6 @@ export async function placeOrder(
       };
 
       transaction.set(counterRef, { seq: sequence }, { merge: true });
-      for (const { ref, stock } of stockWrites) {
-        transaction.update(ref, { stock });
-      }
       if (couponRef !== null && discount !== null) {
         transaction.update(couponRef, {
           redeemedAt: FieldValue.serverTimestamp(),
@@ -313,6 +311,7 @@ export async function placeOrder(
         taxRate: TAX_RATE,
         taxLabel: TAX_LABEL,
         taxExempt,
+        customerPhone: phone,
         discount,
         manualDiscount,
         total,
@@ -348,7 +347,6 @@ function readVoid(data: FirebaseFirestore.DocumentData): VoidRecord | null {
     atMs: at instanceof Timestamp ? at.toMillis() : 0,
     by: { email: String(voided.by?.email ?? ""), name: voided.by?.name ?? null },
     reason: typeof voided.reason === "string" ? voided.reason : "",
-    stockRestored: voided.stockRestored === true,
   };
 }
 
@@ -431,6 +429,7 @@ function readOrder(doc: DocumentSnapshot): Order | null {
     taxRate: typeof data.taxRate === "number" ? data.taxRate : TAX_RATE,
     taxLabel: typeof data.taxLabel === "string" ? data.taxLabel : TAX_LABEL,
     taxExempt: data.taxExempt === true,
+    customerPhone: typeof data.customerPhone === "string" ? data.customerPhone : null,
     discount: readDiscount(data),
     manualDiscount: readManualDiscount(data),
     total: Number(data.total) || 0,
@@ -454,14 +453,10 @@ export type VoidResult =
  * The order document is kept and flagged rather than deleted, and the day's
  * receipt sequence is left alone — reissuing #0007 would make two different
  * sales share a number, and the gap is the point.
- *
- * `restoreStock` covers the two different things a void means: a misring, where
- * the cake is still on the shelf, and a refund, where the customer kept it.
  */
 export async function voidOrder(
   orderId: string,
   reason: string,
-  restoreStock: boolean,
   actor: { email: string; name: string | null },
 ): Promise<VoidResult> {
   const trimmed = reason.trim();
@@ -484,31 +479,10 @@ export async function voidOrder(
         return { ok: false as const, error: "That order is already voided." };
       }
 
-      let restored = false;
-      if (restoreStock) {
-        const itemRefs = order.lines.map((line) =>
-          db.collection(COLLECTIONS.menuItems).doc(line.itemId),
-        );
-        const itemSnapshots = await transaction.getAll(...itemRefs);
-
-        for (const [index, itemSnapshot] of itemSnapshots.entries()) {
-          const current = itemSnapshot.data()?.stock;
-          // Only put units back where the item still exists and is counted.
-          // Adding to an untracked item would invent a balance from nothing.
-          if (!itemSnapshot.exists || !Number.isInteger(current)) continue;
-
-          transaction.update(itemSnapshot.ref, {
-            stock: current + order.lines[index].quantity,
-          });
-          restored = true;
-        }
-      }
-
       const record = {
         at: Timestamp.fromDate(at),
         by: actor,
         reason: trimmed,
-        stockRestored: restored,
       };
       transaction.update(orderRef, { voided: record });
 
@@ -520,7 +494,6 @@ export async function voidOrder(
             atMs: at.getTime(),
             by: actor,
             reason: trimmed,
-            stockRestored: restored,
           },
         },
       };

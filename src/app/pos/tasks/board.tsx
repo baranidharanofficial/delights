@@ -86,7 +86,7 @@ function MoveButton({
       disabled={disabled || pending}
       aria-label={label}
       title={label}
-      className="shrink-0 rounded-md border border-white/10 px-1.5 py-0.5 text-xs text-muted transition-colors hover:border-white/25 hover:text-foreground disabled:pointer-events-none disabled:opacity-25"
+      className="shrink-0 rounded-lg border-2 border-white/10 px-1.5 py-0.5 text-xs text-muted transition-colors hover:border-white/25 hover:text-foreground disabled:pointer-events-none disabled:opacity-25"
     >
       {children}
     </button>
@@ -200,7 +200,7 @@ function Editor({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-muted transition-colors hover:border-white/20 hover:text-foreground"
+            className="rounded-xl border-2 border-white/10 px-3 py-1.5 text-xs font-semibold text-muted transition-colors hover:border-white/25 hover:text-foreground"
           >
             Close
           </button>
@@ -309,7 +309,7 @@ function Card({
           onDragStart(task.id);
         }}
         onDragEnd={onDragEnd}
-        className={`rounded-xl border bg-white/[0.03] transition-colors ${
+        className={`rounded-2xl border-2 bg-white/[0.03] transition-colors ${
           overdue ? "border-red-500/30" : "border-white/10"
         } ${open ? "" : "cursor-grab active:cursor-grabbing"}`}
       >
@@ -515,14 +515,17 @@ export default function TaskBoard({
             aria-label={TASK_STATUS_LABELS[status]}
             onDragOver={(event) => onDragOverColumn(event, status)}
             onDrop={onDrop}
-            className={`min-w-0 rounded-2xl border bg-white/[0.03] px-3 py-3 transition-colors ${
+            className={`min-w-0 rounded-3xl border-2 bg-white/[0.03] px-3 py-3 transition-colors ${
               dropTarget?.status === status
                 ? "border-accent/40"
                 : "border-white/10"
             }`}
           >
             <div className="flex items-center justify-between gap-2 px-0.5 pb-2">
-              <h2 className="text-sm font-semibold tracking-wide">
+              <h2 className="font-display text-lg font-extrabold tracking-tight lowercase">
+                <span aria-hidden className="mr-1.5">
+                  {status === "todo" ? "📝" : status === "doing" ? "🔥" : "✅"}
+                </span>
                 {TASK_STATUS_LABELS[status]}
                 <span className="ml-2 text-xs font-normal text-muted tabular-nums">
                   {cards.length}

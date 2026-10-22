@@ -63,11 +63,11 @@ function DateNav({ date, today }: { date: string; today: string }) {
   const next = shiftBusinessDate(date, 1);
 
   const link =
-    "rounded-full border border-white/10 px-3.5 py-1.5 text-xs text-muted transition-colors hover:border-white/20 hover:text-foreground";
+    "rounded-full border-2 border-white/10 px-3.5 py-1.5 text-xs font-semibold text-muted transition-colors hover:border-white/25 hover:text-foreground";
 
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <h1 className="text-base font-semibold tracking-tight">
+      <h1 className="font-display text-2xl font-extrabold tracking-tight lowercase">
         {formatBusinessDate(date)}
         {date === today && (
           <span className="ml-2 text-xs font-normal text-accent">Today</span>

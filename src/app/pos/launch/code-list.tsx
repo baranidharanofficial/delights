@@ -124,7 +124,7 @@ export default function CodeList({ rows }: { rows: CodeRow[] }) {
       {/* Filtered in the browser, not on the server. The whole list is at most a
           hundred rows and already here, so a code narrows to its row as the
           cashier types rather than a round trip per keystroke. */}
-      <div className="border-b border-white/10 px-5 py-3">
+      <div className="border-b-2 border-white/10 px-5 py-3.5">
         <input
           value={query}
           onChange={(event) => setQuery(event.target.value)}

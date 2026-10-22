@@ -91,7 +91,7 @@ function NewExpenseForm({ defaultDate }: { defaultDate: string }) {
   const [state, submit] = useActionState(addExpense, EMPTY_FORM_STATE);
 
   return (
-    <div className="border-b border-white/10 px-5 py-3">
+    <div className="border-b-2 border-white/10 px-5 py-3.5">
       <form action={submit} className="flex flex-wrap items-center gap-2">
         <Fields defaultDate={defaultDate} />
         <SubmitButton variant="primary" size="auto">
@@ -192,10 +192,10 @@ export default function ExpenseList({
   return (
     <section
       aria-label="Expenses"
-      className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.03]"
+      className="min-w-0 rounded-3xl border-2 border-white/10 bg-white/[0.03]"
     >
-      <h2 className="border-b border-white/10 px-5 py-3 text-sm font-semibold tracking-wide">
-        Entries
+      <h2 className="border-b-2 border-white/10 px-5 py-3.5 font-display text-lg font-extrabold tracking-tight lowercase">
+        <span aria-hidden className="mr-1.5">🧾</span>Entries
       </h2>
 
       <NewExpenseForm defaultDate={defaultDate} />

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import type { CSSProperties } from "react";
 import Image from "next/image";
+import Link from "next/link";
 
 import {
   FLAT_DISCOUNT_OFFER_LABEL,
@@ -32,12 +34,14 @@ export const metadata: Metadata = {
  */
 export const revalidate = 20;
 
-/** A few milkshakes drifting behind the copy — decorative, so screen readers skip them entirely. */
+/** Shake flavours drifting round the page — decorative, so screen readers skip them entirely. */
 const FLOATING_SHAKES = [
-  { emoji: "🍓", className: "top-[8%] left-[10%] text-3xl", delay: "0s" },
-  { emoji: "🍫", className: "top-[18%] right-[8%] text-2xl", delay: "0.6s" },
-  { emoji: "🍌", className: "bottom-[22%] left-[6%] text-2xl", delay: "1.1s" },
-  { emoji: "🥤", className: "right-[10%] bottom-[12%] text-3xl", delay: "1.6s" },
+  { emoji: "🥤", className: "top-[6%] left-[7%] text-5xl", tilt: -12, delay: "0s" },
+  { emoji: "🍓", className: "top-[14%] right-[8%] text-4xl", tilt: 10, delay: "0.8s" },
+  { emoji: "🍫", className: "top-[48%] left-[5%] hidden text-4xl sm:block", tilt: 8, delay: "1.6s" },
+  { emoji: "🎉", className: "top-[42%] right-[6%] hidden text-4xl sm:block", tilt: -8, delay: "2.4s" },
+  { emoji: "🍌", className: "bottom-[10%] left-[10%] hidden text-4xl lg:block", tilt: 14, delay: "1.2s" },
+  { emoji: "🍪", className: "right-[10%] bottom-[14%] hidden text-4xl lg:block", tilt: -14, delay: "2s" },
 ];
 
 export default async function LaunchPage() {
@@ -49,6 +53,11 @@ export default async function LaunchPage() {
     : milkshakeTierFull
       ? `${couponsRemaining} left at ${FLAT_DISCOUNT_SHORT_LABEL}`
       : `${milkshakesRemaining} free milkshake${milkshakesRemaining === 1 ? "" : "s"} left`;
+
+  // The bar fills as the current tier is claimed — whichever tier that is.
+  const tierTotal = milkshakeTierFull ? FLAT_DISCOUNT_SIGNUPS : MAX_SIGNUPS;
+  const tierRemaining = soldOut ? 0 : milkshakeTierFull ? couponsRemaining : milkshakesRemaining;
+  const claimedPercent = Math.min(100, Math.round(((tierTotal - tierRemaining) / tierTotal) * 100));
 
   const steps = [
     { icon: "📱", title: "Leave your number", body: "One field. No app, no signup, no spam." },
@@ -63,8 +72,8 @@ export default async function LaunchPage() {
   ];
 
   return (
-    <main className="relative flex flex-1 flex-col items-center overflow-hidden px-6 py-16">
-      {/* Same ambient treatment as the home page — this is the page the
+    <main className="relative flex flex-1 flex-col items-center overflow-hidden px-5 py-14 sm:px-6">
+      {/* Same sticker treatment as the home page — this is the page the
           announcement links to, and it should read as the same shop. */}
       <div
         aria-hidden
@@ -72,15 +81,15 @@ export default async function LaunchPage() {
       />
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,var(--glow),transparent_60%)]"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(var(--line)_1px,transparent_1px)] [background-size:22px_22px] [mask-image:radial-gradient(ellipse_at_top,black_45%,transparent_85%)]"
       />
 
       {FLOATING_SHAKES.map((shake) => (
         <span
           key={shake.emoji}
           aria-hidden
-          className={`float pointer-events-none absolute select-none opacity-70 ${shake.className}`}
-          style={{ animationDelay: shake.delay }}
+          className={`bob pointer-events-none absolute select-none drop-shadow-[3px_3px_0_rgba(51,33,14,0.25)] ${shake.className}`}
+          style={{ "--tilt": `${shake.tilt}deg`, animationDelay: shake.delay } as CSSProperties}
         >
           {shake.emoji}
         </span>
@@ -88,43 +97,37 @@ export default async function LaunchPage() {
 
       <div className="relative flex w-full max-w-xl flex-1 flex-col items-center justify-center text-center">
         <div className="rise" style={{ animationDelay: "0.1s" }}>
-          <Image
-            src="/Logo.png"
-            alt="Logo"
-            width={96}
-            height={96}
-            priority
-            className="rounded-3xl shadow-[0_12px_32px_-10px_rgba(239,48,0,0.5)]"
-          />
-        </div>
-
-        <div
-          className="rise mt-8 flex items-center gap-2 rounded-full border border-accent/40 bg-accent/10 px-4 py-1.5"
-          style={{ animationDelay: "0.2s" }}
-        >
-          <span className="badge-pulse h-2 w-2 rounded-full bg-accent-strong" aria-hidden />
-          <span className="text-xs font-semibold tracking-wide text-accent-strong">
-            {badgeText}
-          </span>
+          <Link href="/" aria-label="Delights Cafe home" className="block transition-transform hover:scale-105">
+            <div className="bob" style={{ "--tilt": "-6deg" } as CSSProperties}>
+              <Image
+                src="/Logo.png"
+                alt="Logo"
+                width={80}
+                height={80}
+                priority
+                className="rounded-[1.4rem] border-[3px] border-foreground shadow-[5px_5px_0_var(--foreground)]"
+              />
+            </div>
+          </Link>
         </div>
 
         <p
-          className="rise mt-6 text-xs font-medium tracking-[0.35em] text-accent-strong uppercase"
-          style={{ animationDelay: "0.3s" }}
+          className="rise mt-8 -rotate-2 rounded-lg border-2 border-foreground bg-accent-strong px-3 py-0.5 font-display text-sm font-bold text-background shadow-[3px_3px_0_var(--foreground)]"
+          style={{ animationDelay: "0.2s" }}
         >
-          Launch day offer
+          launch day drop 🚀
         </p>
 
         <h1
-          className="rise mt-5 text-4xl font-semibold tracking-tight text-balance sm:text-5xl"
-          style={{ animationDelay: "0.4s" }}
+          className="rise mt-5 font-display text-5xl leading-[0.95] font-extrabold tracking-tighter text-balance lowercase sm:text-6xl"
+          style={{ animationDelay: "0.3s" }}
         >
           {milkshakeTierFull ? "₹50 off your order, on us" : "Your first milkshake is on us"} 🎉
         </h1>
 
         <p
-          className="rise mt-5 max-w-md text-base leading-7 text-muted"
-          style={{ animationDelay: "0.55s" }}
+          className="rise mt-5 max-w-md text-base leading-7 font-medium text-muted"
+          style={{ animationDelay: "0.4s" }}
         >
           {soldOut ? (
             <>
@@ -140,38 +143,74 @@ export default async function LaunchPage() {
             </>
           ) : (
             <>
-              We open soon, and {LAUNCH_CAP_LABEL} get {LAUNCH_OFFER_LABEL} on
+              We open soon, and {LAUNCH_CAP_LABEL} get {LAUNCH_OFFER_LABEL}{" "}on
               launch day. Leave yours and we&apos;ll hand you a code for one
               free milkshake, any one on the menu.
             </>
           )}
         </p>
 
-        <div className="rise mt-10 w-full" style={{ animationDelay: "0.7s" }}>
-          <ClaimForm />
+        {/* The claim card: how many are left, then the form, in one ticket. */}
+        <div
+          className="rise mt-9 w-full rounded-3xl border-[3px] border-foreground bg-white/70 p-5 text-left shadow-[7px_7px_0_var(--foreground)] sm:p-6"
+          style={{ animationDelay: "0.5s" }}
+        >
+          <div className="flex items-center justify-between gap-3">
+            <span className="flex items-center gap-2 font-display text-sm font-bold">
+              <span className="badge-pulse h-2.5 w-2.5 rounded-full bg-accent-strong" aria-hidden />
+              {badgeText}
+            </span>
+            {!soldOut && (
+              <span className="shrink-0 rounded-full border-2 border-foreground px-2 py-0.5 text-[0.7rem] font-bold">
+                {claimedPercent}% gone 🔥
+              </span>
+            )}
+          </div>
+          <div
+            className="mt-3 h-4 overflow-hidden rounded-full border-2 border-foreground bg-background"
+            role="progressbar"
+            aria-label="Launch spots claimed"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={claimedPercent}
+          >
+            <div
+              className="h-full rounded-full bg-[repeating-linear-gradient(-45deg,var(--accent-strong)_0_8px,var(--accent)_8px_16px)] transition-[width] duration-700"
+              style={{ width: `${Math.max(claimedPercent, 4)}%` }}
+            />
+          </div>
+
+          <div className="mt-6">
+            <ClaimForm />
+          </div>
         </div>
 
-        <ul
-          className="rise mt-14 grid w-full gap-8 text-center sm:grid-cols-3 sm:gap-6"
-          style={{ animationDelay: "0.85s" }}
+        <ol
+          className="rise mt-14 grid w-full gap-4 text-left sm:grid-cols-3"
+          style={{ animationDelay: "0.65s" }}
         >
-          {steps.map((step) => (
-            <li key={step.title} className="group">
-              <span
-                aria-hidden
-                className="mx-auto flex h-11 w-11 items-center justify-center rounded-full border border-accent/40 bg-accent/5 text-lg transition-transform duration-300 group-hover:scale-110"
-              >
+          {steps.map((step, i) => (
+            <li
+              key={step.title}
+              className={`relative rounded-2xl border-2 border-foreground bg-white/60 p-4 pt-5 shadow-[3px_3px_0_var(--foreground)] transition-transform hover:rotate-0 ${
+                i === 1 ? "sm:rotate-1" : "sm:-rotate-1"
+              }`}
+            >
+              <span className="absolute -top-3 left-4 rounded-full border-2 border-foreground bg-accent-strong px-2 font-display text-xs font-bold text-background">
+                step {i + 1}
+              </span>
+              <span aria-hidden className="text-2xl">
                 {step.icon}
               </span>
-              <h2 className="mt-3 text-sm font-medium">{step.title}</h2>
-              <p className="mt-1.5 text-xs leading-5 text-muted">{step.body}</p>
+              <h2 className="mt-2 font-display text-base font-bold lowercase">{step.title}</h2>
+              <p className="mt-1 text-xs leading-5 text-muted">{step.body}</p>
             </li>
           ))}
-        </ul>
+        </ol>
 
         <p
-          className="rise mt-14 max-w-md text-xs leading-5 text-muted/70"
-          style={{ animationDelay: "1s" }}
+          className="rise mt-12 max-w-md text-xs leading-5 text-muted/70"
+          style={{ animationDelay: "0.8s" }}
         >
           {milkshakeTierFull ? (
             <>
@@ -187,6 +226,14 @@ export default async function LaunchPage() {
           The rest of the menu is at its usual price, and we&apos;ll only use
           your number to tell you when we open.
         </p>
+
+        <Link
+          href="/menu"
+          className="rise mt-6 font-display text-sm font-bold underline decoration-accent decoration-2 underline-offset-4 hover:text-accent-strong"
+          style={{ animationDelay: "0.9s" }}
+        >
+          peep the menu while you wait →
+        </Link>
       </div>
     </main>
   );

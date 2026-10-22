@@ -15,6 +15,10 @@ import {
   type OfferDetails,
   type OfferTier,
 } from "./launch-offer";
+import { formatPhone, normalizePhone } from "./phone";
+
+// Re-exported so existing callers keep importing them from here.
+export { formatPhone, normalizePhone };
 
 /**
  * The launch-day milkshake offer.
@@ -25,36 +29,6 @@ import {
  * gains nothing that entering any number of your own would not also give you.
  * That is why nothing below treats it as a secret.
  */
-
-/**
- * Ten digits, stored with the country code and without punctuation.
- *
- * Everything a customer might type — `+91 98765 43210`, `098765-43210`,
- * `9876543210` — has to land on the same document id, or the same person
- * collects a second code by typing their number a second way. Indian mobile
- * numbers are ten digits opening with 6–9, which is strict enough to catch a
- * landline or a number typed one digit short.
- */
-export function normalizePhone(input: string): string | null {
-  const digits = input.replace(/\D/g, "");
-
-  const local =
-    digits.length === 12 && digits.startsWith("91")
-      ? digits.slice(2)
-      : digits.length === 11 && digits.startsWith("0")
-        ? digits.slice(1)
-        : digits;
-
-  if (!/^[6-9]\d{9}$/.test(local)) return null;
-
-  return `91${local}`;
-}
-
-/** `+91 98765 43210` — the number read back to whoever typed it. */
-export function formatPhone(normalized: string): string {
-  const local = normalized.slice(2);
-  return `+91 ${local.slice(0, 5)} ${local.slice(5)}`;
-}
 
 /**
  * No `B`/`8`, `I`/`1`, `O`/`0` or `S`/`5`.

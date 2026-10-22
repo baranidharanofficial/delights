@@ -69,11 +69,11 @@ function MonthNav({ month, thisMonth }: { month: string; thisMonth: string }) {
   const next = shiftBusinessMonth(month, 1);
 
   const link =
-    "rounded-full border border-white/10 px-3.5 py-1.5 text-xs text-muted transition-colors hover:border-white/20 hover:text-foreground";
+    "rounded-full border-2 border-white/10 px-3.5 py-1.5 text-xs font-semibold text-muted transition-colors hover:border-white/25 hover:text-foreground";
 
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <h1 className="text-base font-semibold tracking-tight">
+      <h1 className="font-display text-2xl font-extrabold tracking-tight lowercase">
         {formatBusinessMonth(month)}
         {month === thisMonth && (
           <span className="ml-2 text-xs font-normal text-accent">
@@ -111,11 +111,11 @@ function Tile({
   hint?: string;
 }) {
   return (
-    <div className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
-      <p className="text-[0.65rem] tracking-wider text-muted/70 uppercase">
+    <div className="rounded-2xl border-2 border-white/10 bg-white/[0.03] px-4 py-3.5">
+      <p className="text-[0.65rem] font-bold tracking-wider text-muted/70 uppercase">
         {label}
       </p>
-      <p className="mt-1 text-lg font-semibold tabular-nums">{value}</p>
+      <p className="mt-1 font-display text-3xl font-extrabold tabular-nums">{value}</p>
       {hint && <p className="mt-0.5 text-[0.65rem] text-muted/60">{hint}</p>}
     </div>
   );
@@ -177,9 +177,9 @@ function Panel({
   return (
     <section
       aria-label={title}
-      className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.03]"
+      className="min-w-0 rounded-3xl border-2 border-white/10 bg-white/[0.03]"
     >
-      <h2 className="border-b border-white/10 px-5 py-3 text-sm font-semibold tracking-wide">
+      <h2 className="border-b-2 border-white/10 px-5 py-3.5 font-display text-lg font-extrabold tracking-tight lowercase">
         {title}
       </h2>
       {children}
@@ -214,7 +214,7 @@ function Categories({ summary }: { summary: ExpenseSummary }) {
                   on a well-spread month is a stub. */}
               <div
                 aria-hidden
-                className="mt-1.5 h-1 rounded-full bg-accent/70"
+                className="mt-1.5 h-2 rounded-full bg-accent"
                 style={{
                   width: `${largest === 0 ? 0 : Math.max(2, (row.total / largest) * 100)}%`,
                 }}

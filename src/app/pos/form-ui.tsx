@@ -4,13 +4,13 @@ import { useFormStatus } from "react-dom";
 
 /** Shared input styling for the admin forms. */
 export const FIELD =
-  "rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-sm placeholder:text-muted/60 focus:border-accent/40 focus:outline-none";
+  "rounded-xl border-2 border-white/10 bg-white/[0.04] px-3 py-2 text-sm placeholder:text-muted/60 transition-colors focus:border-accent/60 focus:bg-white/[0.06] focus:outline-none";
 
 const VARIANTS = {
-  quiet: "border-white/10 text-muted hover:border-white/20 hover:text-foreground",
-  primary: "border-accent/40 bg-accent/15 text-accent hover:bg-accent/25",
+  quiet: "border-white/10 text-muted hover:border-white/25 hover:text-foreground",
+  primary: "border-accent bg-accent text-background hover:brightness-110",
   danger:
-    "border-red-500/30 text-red-300/80 hover:border-red-500/60 hover:text-red-300",
+    "border-red-500/30 text-red-300/80 hover:border-red-500/60 hover:bg-red-500/10 hover:text-red-300",
 } as const;
 
 /**
@@ -38,7 +38,7 @@ export function SubmitButton({
       type="submit"
       disabled={pending}
       aria-label={label}
-      className={`shrink-0 rounded-lg border py-1.5 text-center text-xs font-medium transition-colors disabled:pointer-events-none disabled:opacity-40 ${
+      className={`shrink-0 rounded-xl border-2 py-1.5 text-center text-xs font-bold transition-all active:scale-95 disabled:pointer-events-none disabled:opacity-40 ${
         size === "fixed" ? "w-14" : "px-3"
       } ${VARIANTS[variant]}`}
     >
@@ -53,7 +53,7 @@ export function Alert({ message }: { message: string | null }) {
   return (
     <p
       role="alert"
-      className="mt-2 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300"
+      className="mt-2 rounded-xl border-2 border-red-500/40 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-300"
     >
       {message}
     </p>

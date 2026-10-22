@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import { redirect } from "next/navigation";
 
 import { POS_PATH, type LoginError } from "@/lib/auth/config";
 import { getPosUser } from "@/lib/auth/session";
+
+import { BrandTile } from "../brand-mark";
 
 export const metadata: Metadata = {
   title: "POS sign in — Delights",
@@ -40,21 +41,22 @@ export default async function PosLoginPage({
         className="pointer-events-none absolute top-1/2 left-1/2 h-[32rem] w-[32rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent/10 blur-[120px]"
       />
 
-      <div className="rise relative w-full max-w-sm rounded-2xl border border-white/10 bg-white/[0.03] p-8 text-center backdrop-blur-sm">
-        <Image
-          src="/Logo2.png"
-          alt="Delights"
-          width={64}
-          height={64}
-          priority
-          className="mx-auto rounded-2xl shadow-[0_0_36px_-8px_rgba(254,235,191,0.35)]"
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.06)_1px,transparent_1px)] [background-size:22px_22px] [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_75%)]"
+      />
+
+      <div className="rise relative w-full max-w-sm rounded-3xl border-2 border-accent bg-background p-8 text-center shadow-[7px_7px_0_var(--accent)]">
+        <BrandTile
+          size={72}
+          className="mx-auto -rotate-6 shadow-[5px_5px_0_var(--accent)]"
         />
 
-        <p className="mt-8 text-xs font-medium tracking-[0.3em] text-accent uppercase">
-          Point of sale
+        <p className="mt-8 inline-block -rotate-2 rounded-lg bg-accent px-3 py-0.5 font-display text-xs font-bold text-background">
+          cafe delights · POS
         </p>
-        <h1 className="mt-3 text-xl font-semibold tracking-tight">
-          Staff sign in
+        <h1 className="mt-4 font-display text-3xl font-extrabold tracking-tight lowercase">
+          staff sign in 👋
         </h1>
         <p className="mt-3 text-sm leading-6 text-muted">
           This terminal is restricted to the authorised store account.
@@ -63,7 +65,7 @@ export default async function PosLoginPage({
         {message && (
           <p
             role="alert"
-            className="mt-6 rounded-lg border border-red-400/25 bg-red-400/10 px-4 py-3 text-sm text-red-200"
+            className="mt-6 rounded-xl border-2 border-red-400/40 bg-red-400/10 px-4 py-3 text-sm text-red-200"
           >
             {message}
           </p>
@@ -71,7 +73,7 @@ export default async function PosLoginPage({
 
         <a
           href="/api/auth/google/login"
-          className="mt-8 flex w-full items-center justify-center gap-3 rounded-full bg-foreground px-5 py-3 text-sm font-medium text-background transition-all hover:brightness-110 active:scale-[0.98]"
+          className="mt-8 flex w-full items-center justify-center gap-3 rounded-xl border-2 border-foreground bg-foreground px-5 py-3 text-sm font-bold text-background transition-all hover:brightness-110 active:scale-[0.98]"
         >
           <GoogleMark />
           Continue with Google

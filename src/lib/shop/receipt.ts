@@ -1,4 +1,5 @@
 import { formatMoney } from "./money";
+import { formatPhone } from "./phone";
 import type { Order } from "./types";
 
 /**
@@ -89,6 +90,7 @@ export function printReceipt(order: Order) {
   <div class="meta">Date    : ${dateStr} ${timeStr}</div>
   <div class="meta">Payment : ${order.method}</div>
   ${order.cashier.name ? `<div class="meta">Cashier : ${order.cashier.name}</div>` : ""}
+  ${order.customerPhone ? `<div class="meta">Customer: ${formatPhone(order.customerPhone)}</div>` : ""}
   <div class="divider"></div>
   <table>
     <thead>

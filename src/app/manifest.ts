@@ -12,9 +12,9 @@ import type { MetadataRoute } from "next";
  */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Delights",
+    name: "Delights Cafe",
     short_name: "Delights",
-    description: "Milkshakes, snacks and fresh-baked everything.",
+    description: "Milkshakes, fresh juices, mojitos, pizza, pasta, burgers and sandwiches.",
     start_url: "/",
     scope: "/",
     display: "standalone",

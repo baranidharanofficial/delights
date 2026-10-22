@@ -12,17 +12,22 @@ import { MAX_SIGNUPS } from "@/lib/shop/launch-offer";
  */
 const STICKERS = [
   { emoji: "🥤", className: "top-[12%] left-[8%] text-5xl sm:text-6xl", tilt: -12, delay: 0 },
-  { emoji: "🍪", className: "top-[18%] right-[9%] text-4xl sm:text-5xl", tilt: 14, delay: 0.8 },
-  { emoji: "🧁", className: "bottom-[30%] left-[6%] hidden text-5xl sm:block", tilt: 8, delay: 1.6 },
-  { emoji: "🍓", className: "bottom-[34%] right-[7%] hidden text-4xl sm:block", tilt: -10, delay: 2.4 },
-  { emoji: "✨", className: "top-[42%] left-[18%] hidden text-3xl lg:block", tilt: 0, delay: 1.2 },
-  { emoji: "🍩", className: "top-[46%] right-[18%] hidden text-4xl lg:block", tilt: 18, delay: 2 },
+  { emoji: "🍕", className: "top-[18%] right-[9%] text-4xl sm:text-5xl", tilt: 14, delay: 0.8 },
+  { emoji: "🍔", className: "bottom-[30%] left-[6%] hidden text-5xl sm:block", tilt: 8, delay: 1.6 },
+  { emoji: "🍹", className: "bottom-[34%] right-[7%] hidden text-4xl sm:block", tilt: -10, delay: 2.4 },
+  { emoji: "🍝", className: "top-[42%] left-[18%] hidden text-4xl lg:block", tilt: -6, delay: 1.2 },
+  { emoji: "🥪", className: "top-[46%] right-[18%] hidden text-4xl lg:block", tilt: 18, delay: 2 },
+  { emoji: "🧃", className: "bottom-[24%] left-[22%] hidden text-4xl lg:block", tilt: 10, delay: 2.8 },
 ];
 
 const TICKER = [
-  "thick shakes",
-  "crunchy snacks",
-  "fresh-baked everything",
+  "thick milkshakes",
+  "fresh juices",
+  "minty mojitos",
+  "cheesy pizza",
+  "saucy pasta",
+  "loaded burgers",
+  "stacked sandwiches",
   `free shake for the first ${MAX_SIGNUPS}`,
   "no cap",
 ];
@@ -72,7 +77,7 @@ export default function Home() {
           <div className="bob" style={{ "--tilt": "-6deg" } as CSSProperties}>
             <Image
               src="/Logo.png"
-              alt="Delights logo"
+              alt="Delights Cafe logo"
               width={112}
               height={112}
               priority
@@ -104,9 +109,13 @@ export default function Home() {
         </div>
 
         <h1
-          className="rise relative mt-8 font-display text-[clamp(4rem,18vw,9rem)] leading-[0.85] font-extrabold tracking-tighter lowercase"
+          className="rise relative mt-16 font-display text-[clamp(4rem,18vw,9rem)] leading-[0.85] font-extrabold tracking-tighter lowercase"
           style={{ animationDelay: "0.3s" }}
         >
+          {/* "cafe" sits over the name like a tag stuck on top of it */}
+          <span className="absolute -top-11 left-1/2 -translate-x-1/2 -rotate-3 rounded-lg border-[3px] border-foreground bg-accent-strong px-3 py-0.5 text-[clamp(1rem,4vw,1.5rem)] leading-tight font-bold tracking-wide text-background shadow-[3px_3px_0_var(--foreground)] sm:-top-14">
+            cafe
+          </span>
           delights
           {/* hand-drawn squiggle under the word, in the brand red */}
           <svg
@@ -129,7 +138,8 @@ export default function Home() {
           className="rise mt-9 max-w-sm text-lg leading-7 font-medium text-muted"
           style={{ animationDelay: "0.45s" }}
         >
-          thick shakes, crunchy snacks &amp; fresh-baked everything.{" "}
+          milkshakes, fresh juices &amp; mojitos — plus pizza, pasta, burgers
+          &amp; sandwiches.{" "}
           <span className="text-foreground">your new comfort spot, fr.</span>
         </p>
 
@@ -152,13 +162,12 @@ export default function Home() {
             peep the menu →
           </Link>
         </div>
-<<<<<<< Updated upstream
 
         {/* Secondary to the two CTAs above, not competing with them — a plain
             text link rather than another pill, with just enough weight (the
             star) to read as a rating action and not a third navigation choice. */}
         <a
-          href="https://search.google.com/local/writereview?placeid=4943237105128049276"
+          href="https://maps.app.goo.gl/1D8cG1VKWBpjorSPA"
           target="_blank"
           rel="noopener noreferrer"
           className="rise mt-8 inline-flex items-center gap-1.5 text-sm text-muted transition-colors hover:text-foreground"
@@ -174,7 +183,6 @@ export default function Home() {
           </svg>
           Rate us on Google
         </a>
-=======
       </section>
 
       {/* The ticker: a tilted ink strip with the copy running twice over, so
@@ -183,7 +191,7 @@ export default function Home() {
         <div className="marquee flex w-max">
           {[0, 1].map((copy) => (
             <div key={copy} className="flex shrink-0">
-              {[...TICKER, ...TICKER].map((item, i) => (
+              {TICKER.map((item, i) => (
                 <span key={i} className="flex items-center font-display text-lg font-bold whitespace-nowrap lowercase">
                   <span className="px-5">{item}</span>
                   <span className="text-accent">✦</span>
@@ -192,11 +200,10 @@ export default function Home() {
             </div>
           ))}
         </div>
->>>>>>> Stashed changes
       </div>
 
       <footer className="relative py-8 text-center text-xs tracking-wide text-muted/70">
-        &copy; {new Date().getFullYear()}{" "}delights — made with 🍓 &amp; good vibes
+        &copy; {new Date().getFullYear()}{" "}delights cafe — made with 🍕 &amp; good vibes
       </footer>
     </main>
   );

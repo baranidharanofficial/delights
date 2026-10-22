@@ -13,10 +13,8 @@ import { EMPTY_FORM_STATE, type FormState } from "../form-state";
 
 function refresh() {
   revalidatePath("/pos/production");
-  // A bake moves material balances and the item's finished stock.
+  // A bake uses up raw materials.
   revalidatePath("/pos/inventory");
-  revalidatePath("/pos");
-  revalidatePath("/pos/menu");
 }
 
 function text(formData: FormData, field: string): string {

@@ -112,7 +112,7 @@ export default function ImageField({
       <label
         htmlFor={inputId}
         title={imageKey ? `Replace the picture of ${label}` : `Add a picture of ${label}`}
-        className={`flex h-full w-full cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-white/[0.04] text-[0.6rem] text-muted/70 transition-colors hover:border-accent/40 ${
+        className={`flex h-full w-full cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-white/15 bg-white/[0.04] text-[0.6rem] text-muted/70 transition-colors hover:border-accent/40 ${
           pending ? "animate-pulse" : ""
         }`}
       >
