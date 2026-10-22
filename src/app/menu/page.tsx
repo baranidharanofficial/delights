@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import type { CSSProperties } from "react";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -100,14 +99,6 @@ function Thumbnail({ item, emoji }: { item: MenuItem; emoji: string }) {
   );
 }
 
-/** Food scattered round the header, the same sticker treatment as the home page. */
-const HEADER_STICKERS = [
-  { emoji: "🍕", className: "top-6 left-[6%] text-4xl sm:text-5xl", tilt: -12, delay: 0 },
-  { emoji: "🥤", className: "top-10 right-[7%] text-4xl sm:text-5xl", tilt: 10, delay: 0.8 },
-  { emoji: "🍔", className: "bottom-6 left-[14%] hidden text-4xl sm:block", tilt: 8, delay: 1.6 },
-  { emoji: "🍹", className: "bottom-8 right-[15%] hidden text-4xl sm:block", tilt: -8, delay: 2.4 },
-];
-
 export default async function MenuPage() {
   const { categories, items } = await getMenu();
   const sections = toSections(categories, items);
@@ -123,50 +114,41 @@ export default async function MenuPage() {
     // the scroll container for anything `sticky` inside it, and the sidebar
     // would simply slide away with the page. The header clips itself instead.
     <main className="relative flex flex-1 flex-col">
-      <header className="relative overflow-hidden border-b-[3px] border-foreground px-6 pt-14 pb-12 text-center">
+      {/* One row, not a banner: someone opening the menu came for the
+          menu, so the first item should be on screen without a scroll. */}
+      <header className="relative overflow-hidden border-b-[3px] border-foreground">
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(var(--line)_1px,transparent_1px)] [background-size:22px_22px]"
         />
-        <div
-          aria-hidden
-          className="glow-pulse pointer-events-none absolute top-1/2 left-1/2 h-80 w-80 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent/15 blur-[100px]"
-        />
-        {HEADER_STICKERS.map((s) => (
-          <span
-            key={s.emoji}
-            aria-hidden
-            className={`bob pointer-events-none absolute select-none drop-shadow-[3px_3px_0_rgba(51,33,14,0.25)] ${s.className}`}
-            style={{ "--tilt": `${s.tilt}deg`, animationDelay: `${s.delay}s` } as CSSProperties}
-          >
-            {s.emoji}
-          </span>
-        ))}
-
-        <div className="relative flex flex-col items-center">
+        <div className="relative mx-auto flex w-full max-w-6xl items-center gap-4 px-5 py-4 sm:px-6 sm:py-5">
           <Link
             href="/"
             aria-label="Delights Cafe home"
-            className="transition-transform hover:scale-105"
+            className="shrink-0 transition-transform hover:scale-105"
           >
             <Image
               src="/Logo.png"
               alt=""
-              width={64}
-              height={64}
+              width={48}
+              height={48}
               priority
-              className="-rotate-6 rounded-2xl border-[3px] border-foreground shadow-[4px_4px_0_var(--foreground)]"
+              className="-rotate-6 rounded-xl border-[3px] border-foreground shadow-[3px_3px_0_var(--foreground)]"
             />
           </Link>
-          <p className="mt-6 -rotate-2 rounded-lg border-2 border-foreground bg-accent-strong px-3 py-0.5 font-display text-sm font-bold text-background shadow-[3px_3px_0_var(--foreground)]">
-            cafe delights
-          </p>
-          <h1 className="mt-4 font-display text-5xl leading-none font-extrabold tracking-tighter lowercase sm:text-7xl">
-            the menu
-          </h1>
-          <p className="mt-3 max-w-md text-base font-medium text-muted">
-            shakes, juices &amp; mojitos · pizza, pasta, burgers &amp; sandwiches
-          </p>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h1 className="font-display text-3xl leading-none font-extrabold tracking-tighter lowercase sm:text-4xl">
+                the menu
+              </h1>
+              <span className="-rotate-2 rounded-md border-2 border-foreground bg-accent-strong px-2 py-0.5 font-display text-xs font-bold text-background shadow-[2px_2px_0_var(--foreground)]">
+                cafe delights
+              </span>
+            </div>
+            <p className="mt-1.5 truncate text-sm font-medium text-muted">
+              shakes, juices &amp; mojitos · pizza, pasta, burgers &amp; sandwiches
+            </p>
+          </div>
         </div>
       </header>
 
