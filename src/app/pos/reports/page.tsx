@@ -85,6 +85,12 @@ function DateNav({ date, today }: { date: string; today: string }) {
           </Link>
         )}
       </div>
+      <Link
+        href="/pos/reports/gst"
+        className="rounded-full border-2 border-accent px-3.5 py-1.5 text-xs font-semibold text-accent transition-opacity hover:opacity-80 sm:ml-auto"
+      >
+        GST report
+      </Link>
     </div>
   );
 }

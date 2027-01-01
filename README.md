@@ -130,6 +130,24 @@ Business dates are stored as `YYYY-MM-DD` strings, whose lexical order is their
 chronological order, so a month is one range query against the single-field
 index Firestore maintains by default. No composite index to declare or deploy.
 
+### GST report (`/pos/reports/gst`)
+
+The sales figures for a GST return, by month or by quarter, opened with **GST
+report** on the Reports screen. Owner only, like the rest of Reports. It opens
+on the last finished period and downloads as two CSV files: a summary, and one
+row per bill.
+
+- GST is reported as charged on each bill. Discounts come off after tax at the
+  till, so the taxable value is the price *before* the discount.
+- Bills where the cashier turned GST off are kept out of the taxable value and
+  shown on their own.
+- Voided bills are in no total, only in the cancelled count. Deleted bills are
+  listed where they leave a gap in the day's numbers.
+- All sales are treated as sales to unregistered customers in the shop's own
+  state (CGST + SGST). The app records no customer GSTIN and no HSN/SAC codes.
+
+The arithmetic is in [src/lib/shop/gst.ts](src/lib/shop/gst.ts).
+
 The product catalog in [src/app/pos/catalog.ts](src/app/pos/catalog.ts) is
 placeholder data, and completed orders are not persisted anywhere yet.
 
