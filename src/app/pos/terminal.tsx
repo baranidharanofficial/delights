@@ -15,7 +15,8 @@ import {
   MANUAL_DISCOUNT_MAX_PERCENT,
   MANUAL_DISCOUNT_MIN_PERCENT,
   TAX_LABEL,
-  taxOn,
+  TAX_RATE,
+  taxIn,
 } from "@/lib/shop/money";
 import { formatPhone } from "@/lib/shop/phone";
 import { printReceipt } from "@/lib/shop/receipt";
@@ -35,7 +36,6 @@ import PastOrders from "./past-orders";
 function testOrder(): Order {
   const now = Date.now();
   const subtotal = 258;
-  const tax = taxOn(subtotal);
   return {
     id: "test-print",
     reference: "TEST",
@@ -46,14 +46,14 @@ function testOrder(): Order {
       { itemId: "test-2", name: "Sample Item B", unitPrice: 69, quantity: 2, lineTotal: 138 },
     ],
     subtotal,
-    tax,
-    taxRate: tax / subtotal,
+    tax: taxIn(subtotal),
+    taxRate: TAX_RATE,
     taxLabel: TAX_LABEL,
-    taxExempt: false,
+    taxAdded: 0,
     customerPhone: "919876543210",
     discount: null,
     manualDiscount: null,
-    total: subtotal + tax,
+    total: subtotal,
     method: "Cash",
     cashier: { email: "", name: "Test Print" },
     voided: null,
@@ -65,12 +65,6 @@ type CartLine = { item: MenuItem; quantity: number };
 
 /** Insertion-ordered map of item id → quantity. */
 type Quantities = Record<string, number>;
-
-/**
- * Every order starts with tax waived. The cashier unticks "No tax on this
- * order" to charge it, and each new order resets back to this.
- */
-const TAX_WAIVED_BY_DEFAULT = true;
 
 /** How many recent customers' numbers the terminal offers to reuse. */
 const RECENT_PHONES = 3;
@@ -168,7 +162,6 @@ export default function PosTerminal({
   // Seeded from the day's orders so a reload keeps them, then kept current
   // as each sale goes through.
   const [previousPhones, setPreviousPhones] = useState(() => recentPhones(recentOrders));
-  const [taxExempt, setTaxExempt] = useState(TAX_WAIVED_BY_DEFAULT);
   const [discountEnabled, setDiscountEnabled] = useState(false);
   const [discountPercent, setDiscountPercent] = useState(MANUAL_DISCOUNT_MIN_PERCENT);
   const [completed, setCompleted] = useState<Order | null>(null);
@@ -208,7 +201,6 @@ export default function PosTerminal({
     (sum, line) => sum + line.item.price * line.quantity,
     0,
   );
-  const tax = taxExempt ? 0 : taxOn(subtotal);
   // A courtesy preview, not enforcement — the server is the one that actually
   // knows whether this number has an unspent coupon, same as it rechecks
   // which items are on the menu. If the number turns out invalid or already used, checkout fails and
@@ -217,7 +209,7 @@ export default function PosTerminal({
     redeemCoupon && customerPhone.trim() !== "" && subtotal >= FLAT_DISCOUNT_MIN_ORDER
       ? FLAT_DISCOUNT_AMOUNT
       : 0;
-  const afterCoupon = Math.max(0, subtotal + tax - couponDiscount);
+  const afterCoupon = Math.max(0, subtotal - couponDiscount);
   const manualDiscountAmount = discountEnabled
     ? Math.round((afterCoupon * discountPercent) / 100)
     : 0;
@@ -250,7 +242,6 @@ export default function PosTerminal({
     setQuantities({});
     setCustomerPhone("");
     setRedeemCoupon(false);
-    setTaxExempt(TAX_WAIVED_BY_DEFAULT);
     setDiscountEnabled(false);
     setDiscountPercent(MANUAL_DISCOUNT_MIN_PERCENT);
     setCompleted(null);
@@ -271,7 +262,6 @@ export default function PosTerminal({
         // The coupon is looked up by the same number, but only when asked —
         // most bills just record who the customer was.
         couponPhone: redeemCoupon ? customerPhone.trim() || undefined : undefined,
-        taxExempt: taxExempt || undefined,
         discountPercent: discountEnabled ? discountPercent : undefined,
       });
       if (result.ok) {
@@ -285,7 +275,6 @@ export default function PosTerminal({
         setQuantities({});
         setCustomerPhone("");
         setRedeemCoupon(false);
-        setTaxExempt(TAX_WAIVED_BY_DEFAULT);
         setDiscountEnabled(false);
         setDiscountPercent(MANUAL_DISCOUNT_MIN_PERCENT);
         setError(null);
@@ -552,16 +541,6 @@ export default function PosTerminal({
                 </label>
               </div>
 
-              <label className="flex items-center gap-2 text-xs font-medium text-muted">
-                <input
-                  type="checkbox"
-                  checked={taxExempt}
-                  onChange={(event) => setTaxExempt(event.target.checked)}
-                  className="size-3.5 rounded-sm border-white/20 bg-white/[0.04] accent-accent"
-                />
-                No tax on this order
-              </label>
-
               <div>
                 <label className="flex items-center gap-2 text-xs font-medium text-muted">
                   <input
@@ -593,10 +572,6 @@ export default function PosTerminal({
 
               <dl className="space-y-1.5 text-sm">
                 <Row label="Subtotal" value={formatMoney(subtotal)} />
-                <Row
-                  label={TAX_LABEL}
-                  value={taxExempt ? "Waived" : formatMoney(tax)}
-                />
                 {couponDiscount > 0 && (
                   <Row
                     label="Launch coupon"
@@ -615,6 +590,7 @@ export default function PosTerminal({
                     {formatMoney(total)}
                   </dd>
                 </div>
+                <Row label={`Includes ${TAX_LABEL}`} value={formatMoney(taxIn(total))} />
               </dl>
 
               <div
@@ -779,10 +755,6 @@ function Receipt({
       <footer className="space-y-4 border-t-2 border-white/10 px-5 py-4">
         <dl className="space-y-1.5 text-sm">
           <Row label="Subtotal" value={formatMoney(order.subtotal)} />
-          <Row
-            label={order.taxLabel}
-            value={order.taxExempt ? "Waived" : formatMoney(order.tax)}
-          />
           {order.discount && (
             <Row
               label="Launch coupon"
@@ -801,6 +773,7 @@ function Receipt({
               {formatMoney(order.total)}
             </dd>
           </div>
+          <Row label={`Includes ${order.taxLabel}`} value={formatMoney(order.tax)} />
         </dl>
         <div className="flex gap-2">
           <button

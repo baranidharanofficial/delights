@@ -7,12 +7,18 @@
  * disagrees with its own receipt by a paisa is a POS nobody trusts.
  */
 
-/** Flat GST on prepared food. Adjust once the tax treatment is confirmed. */
+/** Flat GST on prepared food. Always part of the menu price, never added to it. */
 export const TAX_RATE = 0.05;
 export const TAX_LABEL = "GST (5%)";
 
-export function taxOn(subtotal: number): number {
-  return Math.round(subtotal * TAX_RATE);
+/**
+ * The GST inside an amount the customer paid: ₹105 at 5% is ₹100 plus ₹5.
+ *
+ * Worked out from what was paid after any discount, because that is the price
+ * the sale was actually made at.
+ */
+export function taxIn(paid: number, rate: number = TAX_RATE): number {
+  return Math.round((paid * rate) / (1 + rate));
 }
 
 /**

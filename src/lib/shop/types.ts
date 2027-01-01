@@ -68,13 +68,19 @@ export type Order = {
   businessDate: string;
   placedAtMs: number;
   lines: OrderLine[];
+  /** The items at menu price, which includes GST. Before any discount. */
   subtotal: number;
+  /** The GST inside `total`. Part of it, never on top of it. */
   tax: number;
   /** Snapshotted alongside the amount so old orders survive a rate change. */
   taxRate: number;
   taxLabel: string;
-  /** Cashier turned tax off for this sale. `tax` is already 0 either way — this is what explains why. */
-  taxExempt: boolean;
+  /**
+   * GST that was added on top of the menu price. Always 0 now that prices
+   * include it; some older bills were rung up this way, and without the figure
+   * their lines would not add up to what the customer paid.
+   */
+  taxAdded: number;
   /**
    * The customer's mobile number, normalised (`91XXXXXXXXXX`), when the
    * cashier took one. Recorded whether or not a coupon was used.
@@ -296,7 +302,8 @@ export type DailyReport = {
   businessDate: string;
   /** Live sales only — voided orders are excluded from every total below. */
   orderCount: number;
-  grossSubtotal: number;
+  /** What was taken, less the GST inside it. */
+  netSales: number;
   grossTax: number;
   grossTotal: number;
   byMethod: Record<PaymentMethod, { count: number; total: number }>;

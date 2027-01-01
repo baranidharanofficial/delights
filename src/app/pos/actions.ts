@@ -16,7 +16,6 @@ export async function signOut(): Promise<void> {
 export type CheckoutOptions = {
   customerPhone?: string;
   couponPhone?: string;
-  taxExempt?: boolean;
   discountPercent?: number;
 };
 
@@ -28,9 +27,9 @@ export type CheckoutOptions = {
  * so nothing the browser says about money is taken on trust. `date` is trusted
  * no further than that either — `placeOrder` re-validates it can't be in the
  * future before it counts against any day's books. The same distrust covers
- * `taxExempt` and `discountPercent`: the screen the cashier looked at is not
- * proof of what gets charged, so `placeOrder` recomputes the total from these
- * flags rather than accepting one.
+ * `discountPercent`: the screen the cashier looked at is not proof of what gets
+ * charged, so `placeOrder` recomputes the total from it rather than accepting
+ * one.
  */
 export async function checkout(
   lines: OrderRequestLine[],

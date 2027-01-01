@@ -137,10 +137,11 @@ report** on the Reports screen. Owner only, like the rest of Reports. It opens
 on the last finished period and downloads as two CSV files: a summary, and one
 row per bill.
 
-- GST is reported as charged on each bill. Discounts come off after tax at the
-  till, so the taxable value is the price *before* the discount.
-- Bills where the cashier turned GST off are kept out of the taxable value and
-  shown on their own.
+- Menu prices include GST. It is never added to a bill and cannot be turned off.
+  The GST in a bill is worked out from what the customer paid after discounts:
+  at 5%, ₹105 is ₹100 taxable and ₹5 GST.
+- Older bills are counted the same way, whether GST was added on top or waived
+  at the time. Their saved records are not rewritten.
 - Voided bills are in no total, only in the cancelled count. Deleted bills are
   listed where they leave a gap in the day's numbers.
 - All sales are treated as sales to unregistered customers in the shop's own

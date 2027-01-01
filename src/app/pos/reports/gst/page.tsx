@@ -107,14 +107,9 @@ function Notes({ report, today }: { report: GstReport; today: string }) {
   if (!isGstPeriodOver(report.period, today)) {
     notes.push("This period isn't over yet, so these figures will still change.");
   }
-  if (report.untaxedCount > 0) {
+  if (report.overprinted.count > 0) {
     notes.push(
-      `GST was turned off on ${count(report.untaxedCount, "bill")} worth ${formatMoney(report.untaxed)}. Ask your accountant whether GST is still due.`,
-    );
-  }
-  if (report.discountedCount > 0) {
-    notes.push(
-      `${count(report.discountedCount, "bill")} had a discount taken off after GST, ${formatMoney(report.discounts)} in all. GST is shown as charged, on the price before the discount.`,
+      `${count(report.overprinted.count, "older bill")} printed ${formatMoney(report.overprinted.amount)} more GST than is counted here, because a discount came off after GST. Ask your accountant which figure to file.`,
     );
   }
   if (report.missing.length > 0) {
@@ -270,7 +265,7 @@ function Rates({ report }: { report: GstReport }) {
   return (
     <Panel title="Sales by GST rate" hint="GSTR-1 Table 7 · GSTR-3B 3.1(a)">
       {report.rates.length === 0 ? (
-        <Empty>No sales with GST in this period.</Empty>
+        <Empty>No sales in this period.</Empty>
       ) : (
         <Table
           head={["Rate", "Bills", "Taxable", "CGST", "SGST"]}
@@ -302,14 +297,15 @@ function Rows({ rows }: { rows: [string, string][] }) {
 
 function Check({ report }: { report: GstReport }) {
   return (
-    <Panel title="Money received" hint="How the GST figures tie to your takings">
+    <Panel title="Money received" hint="Taxable value plus GST equals the amount received">
       <Rows
         rows={[
-          ["Sales with GST", formatMoney(report.taxable)],
-          ["Sales with no GST charged", formatMoney(report.untaxed)],
-          ["GST charged", formatMoney(report.tax)],
+          ["Items sold at menu price", formatMoney(report.menuValue)],
+          ...(report.added > 0
+            ? [["GST added on top (older bills)", formatMoney(report.added)] as [string, string]]
+            : []),
           ["Discounts", formatMoney(-report.discounts)],
-          ["Received", formatMoney(report.received)],
+          ["Received, GST included", formatMoney(report.received)],
         ]}
       />
     </Panel>
@@ -337,13 +333,13 @@ function Days({ report }: { report: GstReport }) {
         <Empty>Nothing sold in this period.</Empty>
       ) : (
         <Table
-          head={["Date", "Bills", "Taxable", "GST", "Received"]}
+          head={["Date", "Bills", "Received", "Taxable", "GST"]}
           rows={report.days.map((day) => [
             formatDayMonth(day.date),
             day.billCount,
+            formatMoney(day.received),
             formatMoney(day.taxable),
             formatMoney(day.tax),
-            formatMoney(day.received),
           ])}
         />
       )}

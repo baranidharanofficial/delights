@@ -32,7 +32,6 @@ export function summarise(date: string, orders: Order[]): DailyReport {
 
   const items = new Map<string, { name: string; quantity: number; total: number }>();
 
-  let grossSubtotal = 0;
   let grossTax = 0;
   let grossTotal = 0;
   let voidedCount = 0;
@@ -47,7 +46,6 @@ export function summarise(date: string, orders: Order[]): DailyReport {
       continue;
     }
 
-    grossSubtotal += order.subtotal;
     grossTax += order.tax;
     grossTotal += order.total;
 
@@ -76,7 +74,7 @@ export function summarise(date: string, orders: Order[]): DailyReport {
   return {
     businessDate: date,
     orderCount: orders.length - voidedCount,
-    grossSubtotal,
+    netSales: grossTotal - grossTax,
     grossTax,
     grossTotal,
     byMethod,

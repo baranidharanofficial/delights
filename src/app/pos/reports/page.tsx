@@ -111,8 +111,8 @@ function Totals({ report }: { report: DailyReport }) {
     <section aria-label="Day totals" className="flex flex-col gap-3">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Tile label="Orders" value={String(report.orderCount)} />
-        <Tile label="Net sales" value={formatMoney(report.grossSubtotal)} />
-        <Tile label="Tax collected" value={formatMoney(report.grossTax)} />
+        <Tile label="Sales before GST" value={formatMoney(report.netSales)} />
+        <Tile label="GST included" value={formatMoney(report.grossTax)} />
         <Tile label="Gross taken" value={formatMoney(report.grossTotal)} />
       </div>
 

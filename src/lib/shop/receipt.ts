@@ -109,10 +109,14 @@ export function printReceipt(order: Order) {
       <td class="label">Subtotal</td>
       <td class="value">${formatMoney(order.subtotal)}</td>
     </tr>
-    <tr>
-      <td class="label">${order.taxLabel}</td>
-      <td class="value">${order.taxExempt ? "Waived" : formatMoney(order.tax)}</td>
-    </tr>
+    ${
+      order.taxAdded > 0
+        ? `<tr>
+      <td class="label">GST added</td>
+      <td class="value">${formatMoney(order.taxAdded)}</td>
+    </tr>`
+        : ""
+    }
     ${
       order.discount
         ? `<tr>
@@ -135,6 +139,12 @@ export function printReceipt(order: Order) {
     <tr>
       <td class="label">TOTAL</td>
       <td class="value">${formatMoney(order.total)}</td>
+    </tr>
+  </table>
+  <table class="totals">
+    <tr>
+      <td class="label">Includes ${order.taxLabel}</td>
+      <td class="value">${formatMoney(order.tax)}</td>
     </tr>
   </table>
   <div class="divider"></div>

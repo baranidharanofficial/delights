@@ -18,7 +18,7 @@ import {
   MANUAL_DISCOUNT_MIN_PERCENT,
   TAX_LABEL,
   TAX_RATE,
-  taxOn,
+  taxIn,
 } from "./money";
 import {
   emptyKitchen,
@@ -86,12 +86,14 @@ function aggregate(lines: OrderRequestLine[]): Map<string, number> {
  * on either side of a crash and leave the coupon marked used with no order to
  * show for it, or spent twice against two different sales.
  *
- * `taxExempt` and `discountPercent` are the cashier's own call, not customer
- * input read off a form: no on-screen total is taken on trust from the
- * browser, so these get the same re-check everything else does —
- * `discountPercent` is rejected outside 10–50 rather than clamped, so a bad
- * value fails the whole sale instead of quietly charging a different discount
- * than the screen showed.
+ * Menu prices include GST, so it is never added to the bill and there is no way
+ * to leave it out: `tax` records how much of what was paid is GST.
+ *
+ * `discountPercent` is the cashier's own call, not customer input read off a
+ * form: no on-screen total is taken on trust from the browser, so it gets the
+ * same re-check everything else does — it is rejected outside 10–50 rather than
+ * clamped, so a bad value fails the whole sale instead of quietly charging a
+ * different discount than the screen showed.
  */
 export type PlaceOrderOptions = {
   /** Moves the sale onto an earlier business date — a till missed at close, entered the next morning. */
@@ -100,9 +102,7 @@ export type PlaceOrderOptions = {
   customerPhone?: string;
   /** A launch-offer number typed in at checkout, redeemed in the same transaction as the sale. */
   couponPhone?: string;
-  /** Cashier turned tax off for this sale. */
-  taxExempt?: boolean;
-  /** A percentage taken off the bill, after tax and any coupon. Must be 10–50 inclusive. */
+  /** A percentage taken off the bill, after any coupon. Must be 10–50 inclusive. */
   discountPercent?: number;
 };
 
@@ -112,8 +112,7 @@ export async function placeOrder(
   cashier: Cashier,
   options: PlaceOrderOptions = {},
 ): Promise<PlaceOrderResult> {
-  const { targetDate, customerPhone, couponPhone, taxExempt = false, discountPercent } =
-    options;
+  const { targetDate, customerPhone, couponPhone, discountPercent } = options;
 
   if (!isPaymentMethod(method)) {
     return { ok: false, error: "Unrecognised payment method." };
@@ -254,14 +253,14 @@ export async function placeOrder(
         discount = { amount: check.discountAmount, couponPhone: couponRef.id };
       }
 
-      const tax = taxExempt ? 0 : taxOn(subtotal);
-      const afterCoupon = Math.max(0, subtotal + tax - (discount?.amount ?? 0));
+      const afterCoupon = Math.max(0, subtotal - (discount?.amount ?? 0));
 
       const manualDiscount =
         discountPercent === undefined
           ? null
           : { percent: discountPercent, amount: Math.round((afterCoupon * discountPercent) / 100) };
       const total = Math.max(0, afterCoupon - (manualDiscount?.amount ?? 0));
+      const tax = taxIn(total);
 
       // Anything other than a whole number here — a missing doc on the day's
       // first sale, or a hand-edit in the console — restarts the day at 1
@@ -283,7 +282,7 @@ export async function placeOrder(
         tax,
         taxRate: TAX_RATE,
         taxLabel: TAX_LABEL,
-        taxExempt,
+        taxAdded: 0,
         customerPhone: phone,
         discount,
         manualDiscount,
@@ -310,7 +309,9 @@ export async function placeOrder(
         tax,
         taxRate: TAX_RATE,
         taxLabel: TAX_LABEL,
-        taxExempt,
+        // Tells this bill's `tax` apart from an older one's, where it was
+        // either added on top or left at 0 — see `readOrder`.
+        taxIncluded: true,
         customerPhone: phone,
         discount,
         manualDiscount,
@@ -417,6 +418,9 @@ function readOrder(doc: DocumentSnapshot): Order | null {
   const lines = Array.isArray(data.lines) ? (data.lines as OrderLine[]) : [];
   if (lines.length === 0) return null;
 
+  const total = Number(data.total) || 0;
+  const taxRate = typeof data.taxRate === "number" ? data.taxRate : TAX_RATE;
+
   return {
     id: doc.id,
     reference: typeof data.reference === "string" ? data.reference : doc.id,
@@ -425,14 +429,18 @@ function readOrder(doc: DocumentSnapshot): Order | null {
       placedAt instanceof Timestamp ? placedAt.toMillis() : Number(placedAt) || 0,
     lines,
     subtotal: Number(data.subtotal) || 0,
-    tax: Number(data.tax) || 0,
-    taxRate: typeof data.taxRate === "number" ? data.taxRate : TAX_RATE,
+    // Worked out from what was paid rather than read back. Bills from before
+    // GST was part of the price stored either the amount added on top or 0, and
+    // the shop counts GST as inside the price for those too. The documents
+    // themselves are left exactly as they were written.
+    tax: taxIn(total, taxRate),
+    taxRate,
     taxLabel: typeof data.taxLabel === "string" ? data.taxLabel : TAX_LABEL,
-    taxExempt: data.taxExempt === true,
+    taxAdded: data.taxIncluded === true ? 0 : Number(data.tax) || 0,
     customerPhone: typeof data.customerPhone === "string" ? data.customerPhone : null,
     discount: readDiscount(data),
     manualDiscount: readManualDiscount(data),
-    total: Number(data.total) || 0,
+    total,
     method: isPaymentMethod(data.method) ? data.method : "Cash",
     cashier: {
       email: String(data.cashier?.email ?? ""),

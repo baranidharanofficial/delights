@@ -248,7 +248,7 @@ export default async function MenuPage() {
             </Link>
 
             <p className="mt-12 text-center text-xs text-muted/70">
-              Prices are exclusive of {TAX_LABEL}. Availability changes through
+              Prices include {TAX_LABEL}. Availability changes through
               the day.
             </p>
           </div>

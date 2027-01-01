@@ -4,10 +4,9 @@
  * Pure on purpose: the page and both downloads are handed the same object, so
  * the figure on screen is the figure in the file.
  *
- * Tax is reported exactly as it was charged on each bill, never worked out
- * again from a total. That matters for discounts, which this till takes off
- * *after* tax: the customer's bill shows GST on the full price, so the full
- * price is the taxable value here and discounts are listed on their own.
+ * Every price includes GST, so each bill splits what the customer paid, after
+ * any discount, into a taxable value and the GST inside it. Older bills are
+ * split the same way, whether GST was added on top at the time or left off.
  */
 
 import {
@@ -95,7 +94,6 @@ export type GstDayRow = {
   date: string;
   billCount: number;
   taxable: number;
-  untaxed: number;
   tax: number;
   discounts: number;
   received: number;
@@ -112,26 +110,26 @@ export type GstReport = {
   cgst: number;
   sgst: number;
   tax: number;
-  /** Sales where the cashier turned GST off. */
-  untaxed: number;
-  untaxedCount: number;
-  /** Coupons and manual discounts, taken off after tax. */
+  /** Everything sold, at menu price. */
+  menuValue: number;
+  /** GST added on top of the menu price, on older bills only. */
+  added: number;
+  /** Coupons and manual discounts. */
   discounts: number;
-  discountedCount: number;
-  /** taxable + untaxed + tax − discounts. */
+  /** menuValue + added − discounts, and also taxable + tax. */
   received: number;
+  /**
+   * Older bills that printed more GST than is counted here, because a discount
+   * came off after GST had been worked out on the full price.
+   */
+  overprinted: { count: number; amount: number };
   /** Receipts numbered but no longer on file, as `date #0007`. */
   missing: { date: string; reference: string }[];
 };
 
-/** Whether GST was charged on this bill. */
-function isTaxed(order: Order): boolean {
-  return order.tax > 0;
-}
-
-/** What came off the bill after tax. Derived, so it always ties to the total. */
+/** What came off the bill. Derived, so it always ties to the total. */
 function discountOn(order: Order): number {
-  return order.subtotal + order.tax - order.total;
+  return order.subtotal + order.taxAdded - order.total;
 }
 
 /**
@@ -173,52 +171,53 @@ export function buildGstReport(period: GstPeriod, orders: Order[]): GstReport {
 
   const rates = new Map<number, GstRateRow>();
   const days = new Map<string, GstDayRow>();
-  let untaxed = 0;
-  let untaxedCount = 0;
+  const overprinted = { count: 0, amount: 0 };
+  let menuValue = 0;
+  let added = 0;
   let discounts = 0;
-  let discountedCount = 0;
   let received = 0;
 
   for (const order of bills) {
-    const taxed = isTaxed(order);
+    const taxable = order.total - order.tax;
     const discount = discountOn(order);
 
     const day = days.get(order.businessDate) ?? {
       date: order.businessDate,
       billCount: 0,
       taxable: 0,
-      untaxed: 0,
       tax: 0,
       discounts: 0,
       received: 0,
     };
     day.billCount += 1;
-    day[taxed ? "taxable" : "untaxed"] += order.subtotal;
+    day.taxable += taxable;
     day.tax += order.tax;
     day.discounts += discount;
     day.received += order.total;
     days.set(order.businessDate, day);
 
-    if (taxed) {
-      const row = rates.get(order.taxRate) ?? {
-        rate: order.taxRate,
-        billCount: 0,
-        taxable: 0,
-        cgst: 0,
-        sgst: 0,
-        tax: 0,
-      };
-      row.billCount += 1;
-      row.taxable += order.subtotal;
-      row.tax += order.tax;
-      rates.set(order.taxRate, row);
-    } else {
-      untaxed += order.subtotal;
-      untaxedCount += 1;
+    const row = rates.get(order.taxRate) ?? {
+      rate: order.taxRate,
+      billCount: 0,
+      taxable: 0,
+      cgst: 0,
+      sgst: 0,
+      tax: 0,
+    };
+    row.billCount += 1;
+    row.taxable += taxable;
+    row.tax += order.tax;
+    rates.set(order.taxRate, row);
+
+    // A single paisa either way is rounding, not a different amount of GST.
+    if (order.taxAdded > order.tax + 1) {
+      overprinted.count += 1;
+      overprinted.amount += order.taxAdded - order.tax;
     }
 
+    menuValue += order.subtotal;
+    added += order.taxAdded;
     discounts += discount;
-    if (discount > 0) discountedCount += 1;
     received += order.total;
   }
 
@@ -243,11 +242,11 @@ export function buildGstReport(period: GstPeriod, orders: Order[]): GstReport {
     cgst: sum("cgst"),
     sgst: sum("sgst"),
     tax: sum("tax"),
-    untaxed,
-    untaxedCount,
+    menuValue,
+    added,
     discounts,
-    discountedCount,
     received,
+    overprinted,
     missing: findMissing(sorted),
   };
 }
@@ -302,9 +301,9 @@ function summaryCsv(report: GstReport): string {
     ["Period", period.label],
     ["From", period.from],
     ["To", period.to],
-    ["Amounts in rupees. Cancelled bills are not counted."],
+    ["Amounts in rupees. Prices include GST. Cancelled bills are not counted."],
     [],
-    ["Sales with GST charged (GSTR-1 Table 7; GSTR-3B 3.1(a))"],
+    ["Sales by GST rate (GSTR-1 Table 7; GSTR-3B 3.1(a))"],
     ["GST rate", "Bills", "Taxable value", "CGST", "SGST", "Total GST"],
     ...report.rates.map((row) => [
       formatRate(row.rate),
@@ -316,7 +315,7 @@ function summaryCsv(report: GstReport): string {
     ]),
     [
       "Total",
-      report.bills.length - report.untaxedCount,
+      report.bills.length,
       rupees(report.taxable),
       rupees(report.cgst),
       rupees(report.sgst),
@@ -324,11 +323,12 @@ function summaryCsv(report: GstReport): string {
     ],
     [],
     ["Check against money received"],
-    ["Sales with GST charged", rupees(report.taxable)],
-    ["Sales with no GST charged", rupees(report.untaxed)],
-    ["GST charged", rupees(report.tax)],
-    ["Discounts given after GST", rupees(-report.discounts)],
+    ["Items sold at menu price", rupees(report.menuValue)],
+    ...(report.added > 0 ? [["GST added on top (older bills)", rupees(report.added)]] : []),
+    ["Discounts", rupees(-report.discounts)],
     ["Received from customers", rupees(report.received)],
+    ["of which taxable value", rupees(report.taxable)],
+    ["of which GST", rupees(report.tax)],
     [],
     ["Bills issued (GSTR-1 Table 13)"],
     ["Total on file", report.bills.length + report.cancelled.length],
@@ -337,15 +337,14 @@ function summaryCsv(report: GstReport): string {
     ["Deleted (gaps in bill numbers)", report.missing.length],
     [],
     ["Day by day"],
-    ["Date", "Bills", "Taxable value", "No GST charged", "GST", "Discounts", "Received"],
+    ["Date", "Bills", "Received", "Taxable value", "GST", "Discounts"],
     ...report.days.map((day) => [
       day.date,
       day.billCount,
+      rupees(day.received),
       rupees(day.taxable),
-      rupees(day.untaxed),
       rupees(day.tax),
       rupees(day.discounts),
-      rupees(day.received),
     ]),
   ]);
 }
@@ -357,6 +356,8 @@ function billsCsv(report: GstReport): string {
       a.businessDate.localeCompare(b.businessDate) ||
       Number(a.reference) - Number(b.reference),
   );
+  // Only older bills have any, so the column goes once it would be all zeros.
+  const showAdded = all.some((order) => order.taxAdded > 0);
   const missing = new Map<string, string[]>();
   for (const { date, reference } of report.missing) {
     missing.set(date, [...(missing.get(date) ?? []), `#${reference}`]);
@@ -364,28 +365,27 @@ function billsCsv(report: GstReport): string {
 
   return toCsv([
     [
-      "Date", "Time", "Bill no", "Status", "Items", "GST rate", "Taxable value",
-      "No GST charged", "GST", "Discount after GST", "Received", "Payment", "Cancel reason",
+      "Date", "Time", "Bill no", "Status", "Items", "Menu price",
+      ...(showAdded ? ["GST added on top"] : []),
+      "Discount", "Received", "GST rate", "Taxable value", "GST", "Payment", "Cancel reason",
     ],
-    ...all.map((order): Cell[] => {
-      const taxed = isTaxed(order);
-      return [
-        order.businessDate,
-        formatIstTime(order.placedAtMs),
-        // `#` stops a spreadsheet trimming 0007 down to 7.
-        `#${order.reference}`,
-        order.voided ? "Cancelled" : "Sale",
-        order.lines.map((line) => `${line.name} x${line.quantity}`).join("; "),
-        taxed ? formatRate(order.taxRate) : "None",
-        rupees(taxed ? order.subtotal : 0),
-        rupees(taxed ? 0 : order.subtotal),
-        rupees(order.tax),
-        rupees(discountOn(order)),
-        rupees(order.total),
-        order.method,
-        order.voided?.reason ?? "",
-      ];
-    }),
+    ...all.map((order): Cell[] => [
+      order.businessDate,
+      formatIstTime(order.placedAtMs),
+      // `#` stops a spreadsheet trimming 0007 down to 7.
+      `#${order.reference}`,
+      order.voided ? "Cancelled" : "Sale",
+      order.lines.map((line) => `${line.name} x${line.quantity}`).join("; "),
+      rupees(order.subtotal),
+      ...(showAdded ? [rupees(order.taxAdded)] : []),
+      rupees(discountOn(order)),
+      rupees(order.total),
+      formatRate(order.taxRate),
+      rupees(order.total - order.tax),
+      rupees(order.tax),
+      order.method,
+      order.voided?.reason ?? "",
+    ]),
     ...(missing.size === 0
       ? []
       : [
